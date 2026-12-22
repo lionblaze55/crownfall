@@ -9,7 +9,10 @@ itself. The game warns you if the versions differ.
 2. The other types it in and taps **Join Room**.
 
 This works over the internet, and between the app and the browser version. A free public server (PeerJS) introduces the
-two devices; after that they talk to each other directly.
+two devices; after that they talk to each other directly. If their networks don't allow that, the messages go through a
+relay server instead.
+
+The room stays open until someone is connected. If joining doesn't work the first time, just try again with the same code.
 
 ## Local Wi-Fi
 

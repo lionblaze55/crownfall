@@ -5,14 +5,20 @@
 //   - LAN: a TCP socket through the Android app's AndroidLan bridge (app/.../LanBridge.kt).
 //   - Local: two tabs of the same browser, for testing (?local=host and ?local=join).
 const Net = (() => {
+  // STUN servers tell a device its public address, so two devices can usually connect directly. When their
+  // networks don't allow that, the TURN servers pass the messages along instead. These are the public ones
+  // that PeerJS uses by default.
+  const TURN = ['eu-0.turn.peerjs.com:3478', 'us-0.turn.peerjs.com:3478'];
   const ICE = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+    { urls: TURN.flatMap(t => ['turn:' + t, 'turn:' + t + '?transport=tcp']), username: 'peerjs', credential: 'peerjsp' },
   ];
+  // How long to wait for the room to answer, and then for the connection to open, in ms.
+  const FIND_MS = 12000,
+    CONNECT_MS = 25000;
   const PREFIX = 'crownfall-v1-';
   const LAN_PORT = 47613;
-  const cfg = { host: '0.peerjs.com', port: 443, secure: true, path: '/', key: 'peerjs' };
+  const cfg = { host: '0.peerjs.com', port: 443, secure: true, path: '/', key: 'peerjs', ice: { iceServers: ICE } };
   const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
   // What the game sees of a connection. The functions below add send() and close() for each kind.
@@ -89,8 +95,9 @@ const Net = (() => {
         if (this.alive) h.err && h.err('Could not reach the matchmaking server. Check your internet connection.');
       };
       this.ws.onclose = () => {
-        this.alive = false;
         clearInterval(this.hb);
+        if (this.alive && h.lost) h.lost();
+        this.alive = false;
       };
       this.hb = setInterval(() => {
         if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ type: 'HEARTBEAT' }));
@@ -146,9 +153,11 @@ const Net = (() => {
   }
   // New peer connection. Network candidates that arrive before the other side's description wait in a queue.
   function makePc(sig, peerId) {
-    const pc = new RTCPeerConnection({ iceServers: ICE });
+    const pc = new RTCPeerConnection(cfg.ice);
     const pend = [];
+    pc._relay = false; // has a TURN server answered?
     pc.onicecandidate = e => {
+      if (e.candidate && / typ relay /.test(e.candidate.candidate)) pc._relay = true;
       if (e.candidate)
         sig.send('CANDIDATE', peerId(), { candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate, type: 'data' });
     };
@@ -169,55 +178,98 @@ const Net = (() => {
     return pc;
   }
 
-  // Host an online room. Returns {code, promise, cancel}
+  // Calls fn once if the connection fails or takes too long. Returns a function that stops watching.
+  function watchPc(pc, fn) {
+    const stop = () => {
+      clearTimeout(timer);
+      pc.onconnectionstatechange = null;
+    };
+    const fail = () => {
+      stop();
+      fn();
+    };
+    const timer = setTimeout(fail, CONNECT_MS);
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed') fail();
+    };
+    return stop;
+  }
+  function closePc(pc) {
+    try {
+      if (pc) pc.close();
+    } catch (e) {}
+  }
+
+  // Host an online room. Returns {code, promise, cancel}.
+  // The room stays open until someone is really connected: if an attempt fails, or the other player tries
+  // again, it starts over with the newest attempt.
   function hostOnline(status) {
     const code = randCode(5);
     let sig,
       pc = null,
       peer = null,
+      stopWatch = null,
       done = false;
+    // Gives up on the current attempt and waits for the next one.
+    const drop = text => {
+      if (stopWatch) stopWatch();
+      closePc(pc);
+      pc = peer = stopWatch = null;
+      if (text && status) status(text);
+    };
     const p = new Promise((res, rej) => {
+      const answer = async (src, sdp) => {
+        drop();
+        peer = src;
+        const mine = (pc = makePc(sig, () => src));
+        const retry = () =>
+          pc === mine && !done && drop("Couldn't connect. The room is still open, so your friend can try again.");
+        stopWatch = watchPc(mine, retry);
+        mine.ondatachannel = e => {
+          const dc = e.channel;
+          const fin = () => {
+            if (done || pc !== mine) return;
+            done = true;
+            stopWatch();
+            const c = rtcConn(mine, dc, null);
+            c.open = true;
+            setTimeout(() => sig.close(), 1500);
+            res(c);
+          };
+          if (dc.readyState === 'open') fin();
+          else dc.onopen = fin;
+        };
+        try {
+          await mine.setRemoteDescription(sdp);
+          await mine._flush();
+          const ans = await mine.createAnswer();
+          await mine.setLocalDescription(ans);
+          if (pc !== mine) return;
+          sig.send('ANSWER', src, { sdp: { type: ans.type, sdp: ans.sdp }, type: 'data' });
+          if (status) status('Opponent found! Connecting…');
+        } catch (e) {
+          retry();
+        }
+      };
       sig = new Sig(PREFIX + code, {
         open: () => status && status('Room open. Share the code with your friend!'),
         err: m => {
           if (!done) {
             done = true;
+            drop();
             rej(new Error(m));
           }
         },
-        msg: async m => {
-          if (m.type === 'OFFER' && !pc) {
-            peer = m.src;
-            pc = makePc(sig, () => peer);
-            pc.ondatachannel = e => {
-              const dc = e.channel;
-              const fin = () => {
-                if (done) return;
-                done = true;
-                const c = rtcConn(pc, dc, null);
-                c.open = true;
-                setTimeout(() => sig.close(), 1500);
-                res(c);
-              };
-              if (dc.readyState === 'open') fin();
-              else dc.onopen = fin;
-            };
-            try {
-              await pc.setRemoteDescription(m.payload.sdp);
-              await pc._flush();
-              const ans = await pc.createAnswer();
-              await pc.setLocalDescription(ans);
-              sig.send('ANSWER', peer, { sdp: { type: ans.type, sdp: ans.sdp }, type: 'data' });
-              status && status('Opponent found! Connecting…');
-            } catch (e) {
-              if (!done) {
-                done = true;
-                rej(new Error('Connection setup failed.'));
-              }
-            }
-          } else if (m.type === 'CANDIDATE' && pc && m.src === peer) {
-            pc._addCand(m.payload.candidate);
-          }
+        // Without the server nobody can find the room any more, unless someone is already connecting.
+        lost: () => {
+          if (done || pc) return;
+          done = true;
+          rej(new Error('The room closed because the matchmaking server went away. Create a new one.'));
+        },
+        msg: m => {
+          if (done) return;
+          if (m.type === 'OFFER') answer(m.src, m.payload.sdp);
+          else if (m.type === 'CANDIDATE' && pc && m.src === peer) pc._addCand(m.payload.candidate);
         },
       });
     });
@@ -226,11 +278,8 @@ const Net = (() => {
       promise: p,
       cancel: () => {
         done = true;
+        drop();
         if (sig) sig.close();
-        if (pc)
-          try {
-            pc.close();
-          } catch (e) {}
       },
     };
   }
@@ -241,7 +290,8 @@ const Net = (() => {
     let sig,
       pc,
       done = false,
-      timer;
+      timer,
+      stopWatch = () => {};
     const p = new Promise((res, rej) => {
       if (code.length < 4) {
         rej(new Error('Enter the room code from your friend.'));
@@ -251,12 +301,9 @@ const Net = (() => {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        try {
-          sig.close();
-        } catch (e) {}
-        try {
-          pc && pc.close();
-        } catch (e) {}
+        stopWatch();
+        if (sig) sig.close();
+        closePc(pc);
         rej(new Error(m));
       };
       sig = new Sig(PREFIX + code + '-' + randCode(6).toLowerCase(), {
@@ -269,6 +316,7 @@ const Net = (() => {
             if (done) return;
             done = true;
             clearTimeout(timer);
+            stopWatch();
             const c = rtcConn(pc, dc, null);
             c.open = true;
             setTimeout(() => sig.close(), 1500);
@@ -288,10 +336,18 @@ const Net = (() => {
           } catch (e) {
             fail('Connection setup failed.');
           }
-          timer = setTimeout(() => fail('Room not found, or the connection was blocked. Check the code and try again.'), 20000);
+          timer = setTimeout(() => fail('Room ' + code + " didn't answer. Check the code with your friend."), FIND_MS);
         },
         msg: async m => {
           if (m.type === 'ANSWER') {
+            clearTimeout(timer);
+            stopWatch();
+            stopWatch = watchPc(pc, () =>
+              fail(
+                "Found the room, but your networks won't connect to each other. Try another network, or Local Wi-Fi if you're together." +
+                  (pc._relay ? '' : ' (No relay server answered.)'),
+              ),
+            );
             try {
               await pc.setRemoteDescription(m.payload.sdp);
               await pc._flush();
@@ -311,11 +367,9 @@ const Net = (() => {
       cancel: () => {
         done = true;
         clearTimeout(timer);
+        stopWatch();
         if (sig) sig.close();
-        if (pc)
-          try {
-            pc.close();
-          } catch (e) {}
+        closePc(pc);
       },
     };
   }

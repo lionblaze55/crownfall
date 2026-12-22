@@ -126,6 +126,59 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     await b.context().close();
   });
 
+  // Opens a room on a and lets b join it. The room's address is left on a's screen.
+  async function join(a, b) {
+    await b.click('#bFriend');
+    await b.fill('#joinCode', (await a.textContent('.code')).trim());
+    await b.click('#bJoin');
+  }
+
+  await part('room retry', async () => {
+    const query = `?sig=127.0.0.1:${SIGNAL}`;
+    const a = await open('host', { query }),
+      bad = await open('blocked guest', { query }),
+      b = await open('guest', { query });
+    // a guest whose network lets nothing through
+    await bad.evaluate(() => (Net.cfg.ice = { iceServers: [], iceTransportPolicy: 'relay' }));
+    await a.click('#bFriend');
+    await a.click('#bHost');
+    await sleep(500);
+    await join(a, bad);
+    await until(a, () => document.querySelector('#modalBox').textContent.includes('Opponent found'));
+    await until(bad, () => document.querySelector('#modalBox').textContent.includes("won't connect"), null, 40000);
+    check(true, 'room retry: a blocked guest is told why');
+    await until(a, () => document.querySelector('#modalBox').textContent.includes('still open'), null, 10000);
+    check(true, 'room retry: the room stays open');
+    await join(a, b);
+    await compare('room retry', a, b);
+    for (const p of [a, bad, b]) await p.context().close();
+  });
+
+  await part('relay', async () => {
+    // both players' networks refuse direct connections, so everything goes through a TURN server
+    const Turn = require('node-turn');
+    const turn = new Turn({
+      listeningPort: 3479,
+      listeningIps: ['127.0.0.1'],
+      relayIps: ['127.0.0.1'],
+      authMech: 'long-term',
+      credentials: { u: 'p' },
+    });
+    turn.start();
+    const query = `?sig=127.0.0.1:${SIGNAL}`;
+    const a = await open('relay host', { query }),
+      b = await open('relay guest', { query });
+    const ice = { iceTransportPolicy: 'relay', iceServers: [{ urls: 'turn:127.0.0.1:3479', username: 'u', credential: 'p' }] };
+    for (const p of [a, b]) await p.evaluate(ice => (Net.cfg.ice = ice), ice);
+    await a.click('#bFriend');
+    await a.click('#bHost');
+    await sleep(500);
+    await join(a, b);
+    await compare('relay', a, b);
+    for (const p of [a, b]) await p.context().close();
+    turn.stop();
+  });
+
   await part('LAN', async () => {
     // Stands in for LanBridge.kt: two tabs pass the text along, cut into awkward pieces like TCP does.
     const setup = () => {
