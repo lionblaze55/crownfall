@@ -6,7 +6,7 @@ const Save = {
   d: null,
   def() {
     return {
-      v: 1,
+      v: 2,
       custom: null,
       name: 'Player',
       unlocked: START_CARDS.slice(),
@@ -14,7 +14,7 @@ const Save = {
       stars: {},
       beaten: 0,
       wins: 0,
-      set: { sfx: 1, mus: 1, vol: 80, shake: 1, hq: 1 },
+      set: { sfx: 1, mus: 1, vol: 30, shake: 1, hq: 1 },
     };
   },
   load() {
@@ -22,6 +22,11 @@ const Save = {
       const s = JSON.parse(localStorage.getItem('crownfall.save') || 'null');
       this.d = Object.assign(this.def(), s || {});
       this.d.set = Object.assign(this.def().set, (s && s.set) || {});
+      // Before v2 the default volume was 80. Lower it for players who never moved the slider.
+      if (this.d.v < 2) {
+        if (this.d.set.vol === 80) this.d.set.vol = this.def().set.vol;
+        this.d.v = 2;
+      }
     } catch (e) {
       this.d = this.def();
     }

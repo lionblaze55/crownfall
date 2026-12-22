@@ -14,7 +14,7 @@ const Sound = (() => {
     verbSend,
     on = true,
     musicOn = true,
-    vol = 0.8;
+    vol = 0.3; // until the saved setting is applied
   const SR = 24000,
     bank = {},
     last = {},

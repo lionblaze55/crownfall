@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The default volume is much lower. If you've changed the volume yourself, it stays where you put it.
+
 ## 1.8.0
 
 The first public release. If you already have an earlier version, this installs over it and keeps your progress. For
