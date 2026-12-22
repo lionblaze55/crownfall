@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<!-- Markup and styles for every screen. build.py puts the scripts from src/ where the SCRIPTS comment is, at the end. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b1830">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Crownfall</title>
+<style>
+/* colours used everywhere */
+:root{--ink:#1b1830;--night:#241f3d;--plum:#3a2d55;--dusk:#5a3f6e;--sun:#f39a4a;--sund:#b5652a;--peach:#ffc98f;--coral:#e8604c;--corald:#9c3a2c;--teal:#2e8c88;--teald:#1d5f5c;--sage:#86b96f;--saged:#4f7f43;--cream:#fff4e3;--gold:#f2c14e;--mute:#b9a9c9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--cream);font-family:'Avenir Next','Montserrat','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-weight:700;touch-action:none;overscroll-behavior:none}
+#cv,#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#poster{position:fixed;inset:0;z-index:5;display:none;overflow:hidden;background:var(--ink)}
+#poster.on{display:block}
+#poster svg{position:absolute;inset:0;width:100%;height:100%}
+.ol{text-shadow:0 2px 0 rgba(20,14,35,.35)}
+.up{text-transform:uppercase;letter-spacing:.09em}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;overflow:hidden;z-index:10;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.screen.on{display:flex;animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.04);opacity:1}100%{transform:scale(1)}}
+@keyframes slideUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.65}}
+@keyframes slam{0%{transform:scale(2.6);opacity:0}60%{transform:scale(.95);opacity:1}100%{transform:scale(1)}}
+@keyframes wipeL{from{clip-path:polygon(0 0,0 0,0 100%,0 100%)}to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+@keyframes flip{0%{transform:rotateY(90deg) scale(.7)}100%{transform:rotateY(0) scale(1)}}
+@keyframes crownIn{0%{transform:translateY(-30px) scale(.4);opacity:0}70%{transform:translateY(3px) scale(1.1);opacity:1}100%{transform:none}}
+.btn{position:relative;border:0;outline:0;cursor:pointer;font:inherit;font-weight:800;font-size:17px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink);padding:15px 24px;border-radius:12px;min-width:230px;background:var(--sun);box-shadow:0 5px 0 var(--sund);transition:transform .08s,box-shadow .08s;display:inline-flex;align-items:center;justify-content:center;gap:10px}
+.btn svg{width:20px;height:20px;flex:none}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--sund)}
+.btn.blue{background:var(--teal);color:var(--cream);box-shadow:0 5px 0 var(--teald)}.btn.blue:active{box-shadow:0 1px 0 var(--teald)}
+.btn.green{background:var(--sage);color:var(--ink);box-shadow:0 5px 0 var(--saged)}.btn.green:active{box-shadow:0 1px 0 var(--saged)}
+.btn.red{background:var(--coral);color:var(--cream);box-shadow:0 5px 0 var(--corald)}.btn.red:active{box-shadow:0 1px 0 var(--corald)}
+.btn.ghost{background:rgba(255,244,227,.1);color:var(--cream);box-shadow:none}
+.btn.small{font-size:13px;padding:10px 14px;min-width:0;border-radius:10px}
+.btn.icon{min-width:0;width:46px;height:46px;padding:0;border-radius:10px;font-size:20px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn .shine{display:none}
+.hdr{width:100%;max-width:560px;display:flex;align-items:center;gap:10px;padding:12px}
+.hdr h2{flex:1;margin:0;font-size:20px;text-align:center;text-transform:uppercase;letter-spacing:.14em;font-weight:800}
+.scroll{flex:1;width:100%;max-width:560px;overflow-y:auto;padding:6px 14px 30px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.panel{background:rgba(27,24,48,.9);border-radius:16px;padding:16px;box-shadow:0 10px 0 rgba(10,8,20,.25)}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--mute);margin:0 0 10px}
+/* title */
+#scr-title{justify-content:center;gap:14px}
+.logo{display:flex;flex-direction:column;align-items:center;animation:pop .6s ease both}
+.logo .crown{width:128px;height:96px;animation:float 3.4s ease-in-out infinite}
+.logo h1{margin:4px 0 0;font-size:clamp(40px,12vw,68px);letter-spacing:.12em;font-weight:900;color:var(--cream);text-shadow:0 5px 0 var(--ink)}
+.logo .sub{font-size:12px;color:var(--cream);background:var(--ink);letter-spacing:.38em;margin-top:10px;padding:6px 10px 6px 16px;text-transform:uppercase}
+.menu{display:flex;flex-direction:column;gap:16px;align-items:center;margin-top:14px}
+.menu .btn{animation:slideUp .45s ease both}
+.menu .btn:nth-child(2){animation-delay:.05s}.menu .btn:nth-child(3){animation-delay:.1s}.menu .btn:nth-child(4){animation-delay:.15s}.menu .btn:nth-child(5){animation-delay:.2s}.menu .btn:nth-child(6){animation-delay:.25s}
+.menu{gap:12px}
+.menu .btn:not(.ghost){width:260px}
+@media (max-height:720px){#scr-title{gap:8px}.logo .crown{width:88px;height:66px}.logo h1{font-size:clamp(34px,10vw,52px)}.logo .sub{margin-top:6px}.menu{gap:9px;margin-top:6px}.menu .btn:not(.ghost){padding:11px 20px;font-size:15px}.ver{display:none}}
+.pair{display:flex;gap:10px;width:230px;animation:slideUp .45s .05s ease both}
+.pair .btn{min-width:0;flex:1;padding:15px 8px;font-size:15px;gap:6px;animation:none}
+.pair .btn svg{width:17px;height:17px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.seg button{flex:1 1 auto;min-width:56px;font:inherit;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--cream);background:rgba(255,244,227,.08);border:0;border-radius:9px;padding:10px 8px;cursor:pointer}
+.seg button.on{background:var(--sun);color:var(--ink)}
+.big-skirm{display:flex;align-items:center;gap:14px;cursor:pointer}
+.big-skirm .die{width:64px;height:64px;flex:none}
+.big-skirm b{font-size:18px;letter-spacing:.06em;text-transform:uppercase}
+.act{margin:22px 4px 4px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--peach);display:flex;align-items:center;gap:10px}
+.act::after{content:'';flex:1;height:2px;background:rgba(255,201,143,.3)}
+.namepill{display:flex;align-items:center;gap:8px;background:rgba(27,24,48,.75);padding:8px 16px;border-radius:30px;font-size:14px;color:var(--peach);cursor:pointer}
+.namepill b{color:var(--cream)}
+.namepill svg{width:16px;height:16px}
+.trophy{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;background:rgba(27,24,48,.75);padding:7px 12px;border-radius:20px;font-size:14px;display:flex;align-items:center;gap:6px}
+.trophy svg{width:18px;height:15px}
+.ver{position:fixed;bottom:calc(8px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:11px;color:rgba(255,244,227,.45);letter-spacing:.12em;text-transform:uppercase}
+/* campaign */
+.stage{display:flex;gap:14px;align-items:center;margin:14px 0;padding:12px 14px 12px 12px;border-radius:16px;position:relative;cursor:pointer;background:rgba(27,24,48,.9);box-shadow:0 6px 0 rgba(10,8,20,.3);animation:slideUp .35s ease both;transition:transform .1s}
+.stage:active{transform:translateY(3px)}
+.stage .av{width:70px;height:70px;border-radius:12px;flex:none;overflow:hidden;background:var(--plum)}
+.stage .av canvas{width:100%;height:100%}
+.stage .av.train{display:flex;align-items:center;justify-content:center}
+.stage .info{flex:1;min-width:0}
+.stage .nm{font-size:17px;font-weight:800}
+.stage .ar{font-size:11px;color:var(--peach);text-transform:uppercase;letter-spacing:.12em;margin-top:2px}
+.stage .deckrow{display:flex;gap:3px;margin-top:8px}
+.stage .deckrow canvas{width:22px;height:27px;border-radius:4px}
+.stage .stars{display:flex;gap:3px}
+.stage .stars svg{width:20px;height:17px}
+.stage .num{position:absolute;top:-9px;left:-7px;background:var(--sun);color:var(--ink);font-size:13px;font-weight:900;width:30px;height:30px;display:flex;align-items:center;justify-content:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.stage.locked{opacity:.45;pointer-events:none}
+.stage .lock{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:26px;height:30px}
+.stage.next{box-shadow:0 6px 0 rgba(10,8,20,.3),inset 0 0 0 3px var(--sun)}
+/* deck */
+.deck8{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.coll{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.card{position:relative;border-radius:10px;overflow:hidden;cursor:pointer;aspect-ratio:1/1.2;transition:transform .12s;box-shadow:0 4px 0 rgba(10,8,20,.35)}
+.card canvas{width:100%;height:100%;display:block;border-radius:6px}
+.card .cost{position:absolute;left:4px;top:4px;width:24px;height:27px;background:linear-gradient(135deg,#ffd56e 50%,#ffb43c 50%);color:var(--ink);font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.card .nm{position:absolute;bottom:3px;left:3px;right:3px;font-size:10px;text-align:center;background:rgba(27,24,48,.85);padding:4px 2px;border-radius:0 0 6px 6px;text-transform:uppercase;letter-spacing:.06em}
+.card .nm.long{font-size:8px;letter-spacing:.01em;padding:5px 1px}
+.card.sel{transform:translateY(-6px);box-shadow:0 0 0 3px var(--gold),0 8px 0 rgba(10,8,20,.35)}
+.card.locked canvas{filter:grayscale(1) brightness(.35)}
+.card.locked::after{content:'';position:absolute;left:50%;top:42%;width:26px;height:30px;transform:translate(-50%,-50%);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 30'%3E%3Cpolygon points='5,13 5,8 9,3 13,1 17,3 21,8 21,13 17,13 17,9 15,6 13,5 11,6 9,9 9,13' fill='%23fff4e3'/%3E%3Cpolygon points='2,13 24,13 24,29 2,29' fill='%23fff4e3'/%3E%3Cpolygon points='13,13 24,13 24,29 13,29' fill='%23d8c8b8'/%3E%3Cpolygon points='13,18 15,21 13,24 11,21' fill='%231b1830'/%3E%3C/svg%3E") center/contain no-repeat;opacity:.85}
+.card.indeck{opacity:.4}
+.avg{display:flex;justify-content:space-between;align-items:center;margin:12px 2px 0;font-size:13px;color:var(--peach);text-transform:uppercase;letter-spacing:.08em}
+.avg b{color:var(--cream)}
+.hint{font-size:13px;color:var(--mute);text-align:center;margin:10px 0;font-weight:600;line-height:1.45}
+.scroll>.hint{background:rgba(27,24,48,.82);color:var(--peach);padding:8px 12px;border-radius:10px}
+/* modal */
+.modal{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(18,14,32,.72);padding:16px}
+.modal.on{display:flex;animation:fadeIn .2s}
+.modal .box{width:100%;max-width:400px;animation:pop .3s ease both;text-align:center}
+.modal h3{margin:6px 0 6px;font-size:22px;text-transform:uppercase;letter-spacing:.08em;font-weight:900}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0;text-align:left;font-size:13px}
+.stats div{background:rgba(255,244,227,.07);padding:8px 10px;border-radius:8px;color:var(--mute)}
+.stats b{color:var(--cream);float:right}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+input.txt{font:inherit;font-weight:900;font-size:26px;text-align:center;letter-spacing:.3em;text-transform:uppercase;width:100%;padding:12px;border-radius:12px;border:0;background:var(--ink);color:var(--cream);outline:none;box-shadow:inset 0 0 0 2px var(--teal);user-select:text;-webkit-user-select:text}
+input.txt.name{letter-spacing:.04em;text-transform:none;font-size:20px}
+.code{font-size:44px;letter-spacing:.28em;color:var(--gold);margin:8px 0;font-weight:900;animation:pulse 2s infinite}
+.status{min-height:22px;color:var(--peach);font-size:14px;margin:10px 0}
+.spinner{display:inline-block;width:16px;height:16px;border:3px solid rgba(255,244,227,.2);border-top-color:var(--sun);border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:8px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;background:var(--ink);padding:5px;border-radius:12px}
+.tabs button{flex:1;font:inherit;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--mute);background:transparent;border:0;border-radius:9px;padding:11px;cursor:pointer}
+.tabs button.on{background:var(--teal);color:var(--cream)}
+.set{display:flex;align-items:center;justify-content:space-between;padding:14px 4px;border-bottom:1px solid rgba(255,244,227,.07);font-size:15px}
+.tog{width:54px;height:30px;border-radius:8px;background:var(--plum);position:relative;cursor:pointer;transition:background .2s;flex:none}
+.tog::after{content:'';position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:5px;background:var(--cream);transition:left .2s}
+.tog.on{background:var(--sage)}.tog.on::after{left:28px}
+input[type=range]{width:150px;accent-color:var(--sun)}
+.about p{margin:8px 0;font-size:14px;font-weight:600;line-height:1.5}
+.about a{color:var(--sun);text-decoration:none}
+/* update popup */
+.notes{max-height:38vh;overflow-y:auto;text-align:left;white-space:pre-line;font-size:13px;font-weight:600;line-height:1.5;background:rgba(255,244,227,.07);padding:10px 12px;border-radius:10px;touch-action:pan-y}
+/* vs */
+#vs{position:fixed;inset:0;z-index:50;display:none;overflow:hidden;background:var(--ink)}
+#vs.on{display:block}
+#vs .half{position:absolute;left:0;right:0;height:56%;display:flex;align-items:center;justify-content:center;gap:16px;font-size:22px;text-transform:uppercase;letter-spacing:.08em;font-weight:900}
+#vs .top{top:0;background:var(--coral);clip-path:polygon(0 0,100% 0,100% 78%,0 100%);animation:wipeL .4s ease both;padding-bottom:8%}
+#vs .bot{bottom:0;background:var(--teal);clip-path:polygon(0 22%,100% 0,100% 100%,0 100%);animation:wipeL .4s .08s ease both;padding-top:8%}
+#vs .vsx{position:absolute;top:50%;left:50%;margin:-50px 0 0 -60px;width:120px;height:100px;display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:900;color:var(--ink);background:var(--gold);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);animation:slam .5s .3s ease both;z-index:2}
+#vs canvas{width:92px;height:92px;border-radius:14px}
+#vs .q{font-size:13px;color:var(--cream);max-width:230px;font-weight:600;text-transform:none;letter-spacing:0;opacity:.9;margin-top:6px}
+/* end */
+#end{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(27,24,48,.94)}
+#end.on{display:flex;animation:fadeIn .3s}
+#end .res{font-size:clamp(44px,13vw,66px);font-weight:900;letter-spacing:.1em;animation:slam .55s ease both;padding:4px 22px}
+#end .crowns{display:flex;gap:14px;margin:8px 0}
+#end .crowns svg{width:64px;height:54px}
+#end .crowns .c{opacity:.22}
+#end .crowns .c.on{opacity:1;animation:crownIn .5s ease both}
+#end .vsline{font-size:13px;color:var(--peach);text-transform:uppercase;letter-spacing:.12em}
+#end .reward{display:flex;flex-direction:column;align-items:center;gap:8px;perspective:600px}
+#end .reward .card{width:90px;animation:flip .7s ease both}
+#end .reward .lbl{font-size:13px;color:var(--gold);margin:0}
+/* in-battle overlay controls */
+#hudBtns{position:fixed;z-index:20;display:none;gap:6px}
+#hudBtns.on{display:flex}
+#emotes{position:fixed;z-index:21;display:none;flex-direction:column;gap:6px;background:var(--ink);padding:8px;border-radius:12px}
+#emotes.on{display:flex;animation:pop .2s}
+#emotes button{font:inherit;font-weight:800;font-size:13px;background:var(--cream);color:var(--ink);border:0;border-radius:8px;padding:9px 12px;cursor:pointer;text-transform:uppercase;letter-spacing:.05em}
+/* story scenes */
+#story{position:fixed;inset:0;z-index:56;display:none;flex-direction:column;justify-content:flex-end;background:rgba(18,14,32,.55);cursor:pointer}
+#story.on{display:flex;animation:fadeIn .25s}
+#story .skip{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:2}
+#story .box{position:relative;margin:0 10px calc(16px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:flex-end;animation:slideUp .25s ease both}
+#story .box.right{flex-direction:row-reverse}
+#story .pt{width:96px;height:96px;flex:none;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--plum);margin-bottom:6px}
+#story .pt canvas{width:100%;height:100%}
+#story .bub{flex:1;background:var(--ink);border-radius:14px;padding:14px 16px 26px;min-height:96px;box-shadow:0 6px 0 rgba(0,0,0,.3);position:relative}
+#story .bub::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:var(--sun);border-radius:14px 14px 0 0}
+#story .box.right .bub::before{background:var(--coral)}
+#story .who{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--peach);margin-bottom:6px}
+#story .txt{font-size:16px;line-height:1.45;font-weight:600;color:var(--cream);min-height:46px}
+#story .more{position:absolute;right:14px;bottom:8px;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);animation:pulse 1.4s infinite}
+#story .actcard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:10px}
+#story .actcard .k{font-size:13px;letter-spacing:.4em;text-transform:uppercase;color:var(--peach);animation:fadeIn .6s both}
+#story .actcard h2{margin:0;font-size:clamp(34px,10vw,54px);font-weight:900;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 5px 0 var(--ink);animation:pop .6s both}
+#story .actcard p{max-width:420px;margin:4px 0;font-size:16px;line-height:1.5;font-weight:600;color:var(--cream);opacity:0;animation:slideUp .6s ease forwards;background:rgba(27,24,48,.55);padding:6px 12px;border-radius:8px}
+#story.act{background:var(--ink)}
+#story .actbg{position:absolute;inset:0;overflow:hidden}#story .actbg svg{position:absolute;inset:0;width:100%;height:100%}#story .actdim{position:absolute;inset:0;background:linear-gradient(rgba(27,24,48,.2),rgba(27,24,48,.75))}
+#story .actcard p{text-transform:none;letter-spacing:0}
+/* campaign map */
+.wmap{margin:4px 0 8px;box-shadow:0 6px 0 rgba(10,8,20,.3);border-radius:14px;background:var(--ink)}
+.shards{display:flex;gap:5px;align-items:center;justify-content:center;margin:2px 0 10px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--peach)}
+.shards svg{width:16px;height:20px}
+.rules{margin:10px 0 0;text-align:left;font-size:13px}
+.rules div{background:rgba(232,96,76,.14);border-left:3px solid var(--coral);padding:6px 10px;margin:5px 0;border-radius:6px;color:var(--cream);font-weight:600}
+.rules div.good{background:rgba(46,140,136,.18);border-left-color:var(--teal)}
+/* short messages */
+#toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;background:var(--ink);padding:12px 18px;border-radius:10px;font-size:14px;display:none;max-width:90%;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.3)}
+#toast.on{display:block;animation:pop .25s}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="cv"></canvas>
+
+<div id="poster"></div>
+<section id="scr-title" class="screen">
+  <div class="trophy" id="tStars"></div>
+  <div class="logo">
+    <svg class="crown" viewBox="0 0 128 96"><polygon points="12,84 6,26 38,52" fill="#f2c14e"/><polygon points="12,84 38,52 64,84" fill="#d99a2b"/><polygon points="38,52 64,8 64,84" fill="#ffd970"/><polygon points="64,8 90,52 64,84" fill="#f2c14e"/><polygon points="64,84 90,52 116,84" fill="#d99a2b"/><polygon points="90,52 122,26 116,84" fill="#ffd970"/><polygon points="10,78 118,78 114,92 14,92" fill="#b5652a"/><polygon points="10,78 64,78 64,92 14,92" fill="#c9782f"/><polygon points="64,44 72,56 64,68 56,56" fill="#e8604c"/><polygon points="64,44 72,56 64,56" fill="#ff8a70"/><polygon points="34,62 40,70 34,78 28,70" fill="#2e8c88"/><polygon points="94,62 100,70 94,78 88,70" fill="#2e8c88"/></svg>
+    <h1>CROWNFALL</h1>
+    <div class="sub">A storybook lane battler</div>
+  </div>
+  <div class="namepill" id="namePill"><svg viewBox="0 0 16 16"><polygon points="2,14 3,4 6,8 8,2 10,8 13,4 14,14" fill="#f2c14e"/></svg><b id="pName">Player</b><span style="opacity:.6">EDIT</span></div>
+  <div class="menu">
+    <button class="btn" id="bCampaign"><svg viewBox="0 0 20 20"><polygon points="3,17 13,7 15,9 5,19" fill="#1b1830"/><polygon points="12,4 18,2 16,8" fill="#1b1830"/><polygon points="2,14 6,18 4,20 0,16" fill="#1b1830"/></svg>Campaign</button>
+    <button class="btn red" id="bSkirm"><svg viewBox="0 0 20 20"><polygon points="10,1 18,5.5 18,14.5 10,19 2,14.5 2,5.5" fill="#fff4e3"/><polygon points="10,1 18,5.5 10,10 2,5.5" fill="#ffd6c8"/><circle cx="10" cy="5.5" r="1.5" fill="#9c3a2c"/><circle cx="6" cy="12" r="1.3" fill="#9c3a2c"/><circle cx="14" cy="11" r="1.3" fill="#9c3a2c"/><circle cx="14" cy="15" r="1.3" fill="#9c3a2c"/></svg>Skirmish</button>
+    <button class="btn" id="bPlay" style="background:#f2c14e;box-shadow:0 5px 0 #b5862a"><svg viewBox="0 0 20 20"><rect x="2" y="4" width="16" height="2.4" fill="#1b1830"/><rect x="2" y="9" width="16" height="2.4" fill="#1b1830"/><rect x="2" y="14" width="16" height="2.4" fill="#1b1830"/><rect x="5" y="2.8" width="3" height="4.8" fill="#7a4a2a"/><rect x="12" y="7.8" width="3" height="4.8" fill="#7a4a2a"/><rect x="7" y="12.8" width="3" height="4.8" fill="#7a4a2a"/></svg>Custom</button>
+    <button class="btn blue" id="bFriend"><svg viewBox="0 0 20 20"><polygon points="2,10 7,5 10,8 13,5 18,10 10,18" fill="#fff4e3"/></svg>Battle a friend</button>
+    <button class="btn green" id="bDeck"><svg viewBox="0 0 20 20"><polygon points="3,4 11,2 13,16 5,18" fill="#1b1830"/><polygon points="9,3 17,5 15,19 11,17" fill="#1b1830" opacity=".6"/></svg>Battle deck</button>
+    <button class="btn ghost small" id="bSettings" style="min-width:150px">Settings</button>
+  </div>
+  <div class="ver" id="verLbl"></div>
+</section>
+
+<section id="scr-campaign" class="screen">
+  <div class="hdr"><button class="btn icon ghost" data-back><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="13,2 5,10 13,18 15,16 9,10 15,4" fill="#fff4e3"/></svg></button><h2>Campaign</h2><div style="width:46px"></div></div>
+  <div class="scroll" id="stageList"></div>
+</section>
+
+<section id="scr-deck" class="screen">
+  <div class="hdr"><button class="btn icon ghost" data-back><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="13,2 5,10 13,18 15,16 9,10 15,4" fill="#fff4e3"/></svg></button><h2>Battle Deck</h2><div style="width:46px"></div></div>
+  <div class="scroll">
+    <div class="panel">
+      <div class="lbl">Your deck</div>
+      <div class="deck8" id="deck8"></div>
+      <div class="avg"><span>Average mana: <b id="avgE">0</b></span><span id="deckHint" class="hint" style="margin:0"></span></div>
+    </div>
+    <div class="hint">Tap a card in your collection, then tap a deck slot to swap. Long-press or tap a deck card for details.</div>
+    <div class="panel"><div class="lbl">Collection <span id="collCount"></span></div><div class="coll" id="coll"></div></div>
+  </div>
+</section>
+
+<section id="scr-friend" class="screen">
+  <div class="hdr"><button class="btn icon ghost" data-back><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="13,2 5,10 13,18 15,16 9,10 15,4" fill="#fff4e3"/></svg></button><h2>Battle a Friend</h2><div style="width:46px"></div></div>
+  <div class="scroll">
+    <div class="panel" id="rulesPanel" style="margin-bottom:16px">
+      <div class="lbl" style="display:flex;justify-content:space-between;align-items:center">Match rules <button class="btn small ghost" id="fStd" style="min-width:0;padding:6px 10px;font-size:11px">Standard</button></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Mana rate</div><div class="seg" id="fRate"></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Starting mana</div><div class="seg" id="fStart"></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Arena</div><div class="seg" id="fArena"></div>
+      <div class="hint" style="text-align:left;margin:0">Whoever creates or hosts the room sets the rules. When you join, you play by the host's rules.</div>
+    </div>
+    <div class="panel">
+      <div class="tabs"><button id="tabOnline" class="on">Room code</button><button id="tabLan">Local Wi-Fi</button></div>
+      <div id="paneOnline">
+        <div class="hint">Play anyone over the internet. One player creates a room and shares the 5-letter code.</div>
+        <div class="row"><button class="btn" id="bHost">Create Room</button></div>
+        <div style="margin:18px 0 8px" class="lbl">Or join a room</div>
+        <input class="txt" id="joinCode" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters">
+        <div class="row"><button class="btn blue" id="bJoin">Join Room</button></div>
+      </div>
+      <div id="paneLan" style="display:none">
+        <div id="lanOk">
+          <div class="hint">Both phones on the same Wi-Fi (or one phone's hotspot). No internet needed.</div>
+          <div class="row"><button class="btn" id="bLanHost">Host LAN Game</button></div>
+          <div style="margin:18px 0 8px" class="lbl">Or join the host</div>
+          <input class="txt" id="lanCode" maxlength="15" placeholder="LAN CODE / IP" autocomplete="off">
+          <div class="row"><button class="btn blue" id="bLanJoin">Join LAN Game</button></div>
+        </div>
+        <div id="lanNo" class="hint" style="font-size:15px;line-height:1.5">Offline LAN play runs in the <b>Android app</b> (it opens a local connection between phones).<br><br>In the browser, use <b>Room Code</b> — it works on the same Wi-Fi too.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="scr-play" class="screen">
+  <div class="hdr"><button class="btn icon ghost" data-back><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="13,2 5,10 13,18 15,16 9,10 15,4" fill="#fff4e3"/></svg></button><h2>Custom Battle</h2><div style="width:46px"></div></div>
+  <div class="scroll">
+    <div class="panel">
+      <div class="lbl">Custom battle vs bot</div>
+      <div id="rowDiff"><div class="hint" style="text-align:left;margin:0 0 8px">Bot difficulty</div><div class="seg" id="cDiff"></div></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Mana rate</div><div class="seg" id="cRate"></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Starting mana</div><div class="seg" id="cStart"></div>
+      <div id="rowDeck"><div class="hint" style="text-align:left;margin:0 0 8px">Bot deck</div><div class="seg" id="cDeck"></div></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Arena</div><div class="seg" id="cArena"></div>
+      <div class="row"><button class="btn" id="bCustomGo">Start custom battle</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="scr-settings" class="screen">
+  <div class="hdr"><button class="btn icon ghost" data-back><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="13,2 5,10 13,18 15,16 9,10 15,4" fill="#fff4e3"/></svg></button><h2>Settings</h2><div style="width:46px"></div></div>
+  <div class="scroll"><div class="panel">
+    <div class="set">Sound effects<div class="tog" id="tSfx"></div></div>
+    <div class="set">Music<div class="tog" id="tMus"></div></div>
+    <div class="set">Volume<input type="range" id="rVol" min="0" max="100"></div>
+    <div class="set">Story scenes<div class="tog" id="tStory"></div></div>
+    <div class="set">Screen shake<div class="tog" id="tShake"></div></div>
+    <div class="set">High quality graphics<div class="tog" id="tHq"></div></div>
+    <div class="set">Player name<button class="btn small blue" id="bName">Change</button></div>
+    <div class="set">Reset campaign progress<button class="btn small red" id="bReset">Reset</button></div>
+  </div>
+  <div class="panel" id="updRows" style="margin-top:14px">
+    <div class="lbl">Updates</div>
+    <div class="set">Check when the app opens<div class="tog" id="tUpd"></div></div>
+    <div class="set">Check now<button class="btn small blue" id="bUpd">Check</button></div>
+    <div class="hint" id="updLast"></div>
+  </div>
+  <div class="panel about" style="margin-top:14px">
+    <div class="lbl">About</div>
+    <p>Crownfall is free and open source, with no ads, accounts or tracking.</p>
+    <p><a href="https://github.com/lionblaze55/crownfall" target="_blank" rel="noopener">Source code</a> · <a href="https://lionblaze55.github.io/crownfall/wiki/" target="_blank" rel="noopener">Wiki</a> · <a href="https://ko-fi.com/lionblaze55" target="_blank" rel="noopener">Support on Ko-fi</a></p>
+  </div></div>
+</section>
+
+<div class="modal" id="modal"><div class="box panel" id="modalBox"></div></div>
+<div id="vs"></div>
+<div id="end"></div>
+<div id="hudBtns"><button class="btn icon" id="bEmote" style="width:40px;height:40px;background:#1b1830;box-shadow:none"><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="2,3 18,3 18,14 9,14 4,18 5,14 2,14" fill="#fff4e3"/></svg></button></div>
+<div id="emotes"></div>
+<div id="story"><button class="btn small ghost skip" id="stSkip">Skip</button><div id="stBody"></div></div>
+<div id="toast"></div>
+
+<!--SCRIPTS-->
+</body>
+</html>

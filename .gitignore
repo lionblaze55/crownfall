@@ -1,0 +1,20 @@
+# build output
+dist/
+_site/
+build/
+.gradle/
+.kotlin/
+test/out/
+node_modules/
+__pycache__/
+
+# editors and local settings
+local.properties
+.idea/
+*.iml
+
+# signing keys never go in the repository
+*.keystore
+*.jks
+*.p12
+*.pem

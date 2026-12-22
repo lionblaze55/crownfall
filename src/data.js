@@ -1,0 +1,148 @@
+'use strict';
+// Game data: timing constants, every card, spawned units, formations, arena themes and Acts I and II
+// of the campaign. This is the file to edit for balance changes. docs/Modding.md explains each field.
+//
+// Card ids (knight, giant, ...) are internal and never shown; `n` is the name players see. Don't rename
+// ids: saves, decks and multiplayer refer to cards by id.
+const TICK = 20, // simulation steps per second
+  DT = 1 / TICK,
+  AW = 18, // arena width in tiles
+  AH = 32, // arena height
+  RY0 = 15, // the river lies between these two rows
+  RY1 = 17,
+  BR = [3.5, 14.5]; // x of the two bridges
+// Mana is counted in small units so it can grow by a whole number every tick: 56 units = 1 mana, which
+// takes 2.8 seconds at the normal rate. The bar holds 10.
+const EU = 56,
+  EMAX = 560;
+const REG_T = 180 * TICK, // normal time: 3 minutes
+  X2_T = 120 * TICK, // double mana starts after 2
+  OT_T = 60 * TICK; // overtime: 1 minute of triple mana
+// The one place the version is set. The Android build, the release workflow and the updater all read it.
+// Two players need the same version, because they run the same simulation.
+const VERSION = '1.8.0';
+
+// prettier-ignore
+const RARE = {
+  common: { c1: '#8fb3c9', c2: '#5d7f99', glow: '#cfe3ff', n: 'Common' },
+  rare: { c1: '#f39a4a', c2: '#b5652a', glow: '#ffd59a', n: 'Rare' },
+  epic: { c1: '#a77bd6', c2: '#6c4a9a', glow: '#efc9ff', n: 'Epic' },
+  legendary: { c1: '#4fd1c5', c2: '#2e8c88', glow: '#ffffff', n: 'Legendary' },
+};
+
+// Every card. The fields:
+//   n name, d description, cost mana, rar rarity, count how many units, tags hints for the AI
+//   type  troop | building | spell
+//   hp, dmg  health and damage per hit;  hs seconds between hits;  spd tiles per second
+//   rng   range in tiles;  minRng blind spot;  splash radius of the hit
+//   tg    what it can hit: g ground, ag air and ground, b buildings and towers only
+//   r     radius for collisions;  mass how hard it is to push;  vis size on screen
+//   life  seconds a building lasts;  spawn, spawnEvery, deathSpawn, summon...: units it creates
+//   spells: rad radius, waves hits, waveT ticks between them, tmul share of the damage towers take,
+//   stun and frz seconds, delay ticks (or spd) until it lands
+// prettier-ignore
+const CARDS = {
+  knight: { n: 'Shieldbearer', cost: 3, type: 'troop', rar: 'common', hp: 1766, dmg: 202, hs: 1.2, spd: 1.0, rng: 0.7, r: 0.45, mass: 6, tg: 'g', vis: 1.0, tags: ['melee', 'mini'], d: 'A sturdy swordsman. Cheap, tough and reliable on defense or offense.' },
+  archers: { n: 'Longbows', cost: 3, type: 'troop', rar: 'common', count: 2, hp: 289, dmg: 102, hs: 0.9, spd: 1.0, rng: 5, r: 0.35, mass: 3, tg: 'ag', proj: 'arrow', vis: 0.9, tags: ['ranged', 'aa'], d: 'A pair of sharp-eyed longbowmen. They hit air and ground.' },
+  goblins: { n: 'Scamps', cost: 2, type: 'troop', rar: 'common', count: 3, hp: 218, dmg: 130, hs: 1.1, spd: 1.75, rng: 0.5, r: 0.32, mass: 2, tg: 'g', vis: 0.78, tags: ['swarm', 'dps', 'cheap'], d: 'Three nimble stabbers. Fast, cheap and furious.' },
+  bonehorde: { n: 'Bone Horde', cost: 3, type: 'troop', rar: 'epic', count: 12, hp: 92, dmg: 81, hs: 1.0, spd: 1.5, rng: 0.45, r: 0.25, mass: 1, tg: 'g', vis: 0.7, tags: ['swarm', 'dps'], d: 'A rattling horde of twelve skeletons. Shreds tanks, fears splash.' },
+  giant: { n: 'Stonehulk', cost: 5, type: 'troop', rar: 'rare', hp: 4500, dmg: 274, hs: 1.5, spd: 0.75, rng: 0.8, r: 0.75, mass: 18, tg: 'b', vis: 1.65, tags: ['tank', 'win'], d: 'Slow and enormous. Ignores troops and pounds buildings.' },
+  rifleman: { n: 'Rifleman', cost: 4, type: 'troop', rar: 'rare', hp: 600, dmg: 186, hs: 1.0, spd: 1.0, rng: 5.5, r: 0.4, mass: 5, tg: 'ag', proj: 'bullet', vis: 1.0, tags: ['ranged', 'aa', 'support'], d: 'A long-range sharpshooter. Keep her safe behind a tank.' },
+  ironclad: { n: 'Ironclad', cost: 4, type: 'troop', rar: 'rare', hp: 1300, dmg: 720, hs: 1.6, spd: 1.5, rng: 0.8, r: 0.5, mass: 8, tg: 'g', vis: 1.05, tags: ['dps', 'tankkiller', 'melee'], d: 'Clanking armor, devastating blade. Melts tanks.' },
+  bomber: { n: 'Bone Lobber', cost: 2, type: 'troop', rar: 'common', hp: 304, dmg: 225, hs: 1.8, spd: 1.0, rng: 4.5, r: 0.35, mass: 3, tg: 'g', proj: 'bomb', splash: 1.5, vis: 0.85, tags: ['splash', 'ranged', 'cheap'], d: 'A giggling skeleton that lobs bombs at groups of ground troops.' },
+  bats: { n: 'Duskwings', cost: 3, type: 'troop', rar: 'common', count: 3, hp: 230, dmg: 107, hs: 1.0, spd: 2.0, rng: 1.6, r: 0.3, mass: 2, tg: 'ag', air: true, proj: 'spit', vis: 0.8, tags: ['air', 'aa', 'dps', 'swarm'], d: 'A screeching flock that flies over the river and everything else.' },
+  valkyrie: { n: 'Shieldmaiden', cost: 4, type: 'troop', rar: 'rare', hp: 1908, dmg: 267, hs: 1.5, spd: 1.0, rng: 0.7, r: 0.5, mass: 7, tg: 'g', splash: 1.6, spin: true, vis: 1.05, tags: ['splash', 'melee', 'mini'], d: 'Spins her axe through everything around her.' },
+  whelp: { n: 'Whelp', cost: 4, type: 'troop', rar: 'epic', hp: 1000, dmg: 148, hs: 1.5, spd: 1.5, rng: 3.5, r: 0.55, mass: 6, tg: 'ag', air: true, proj: 'fire', splash: 1.5, vis: 1.1, tags: ['air', 'aa', 'splash'], d: 'A young dragon with a fiery temper. Splash damage from the sky.' },
+  boar: { n: 'Tusk Charger', cost: 4, type: 'troop', rar: 'rare', hp: 1900, dmg: 337, hs: 1.6, spd: 2.1, rng: 0.8, r: 0.55, mass: 8, tg: 'b', jump: true, vis: 1.1, tags: ['win', 'fast'], d: 'Leaps the river and charges straight at buildings.' },
+  pyro: { n: 'Pyromancer', cost: 5, type: 'troop', rar: 'rare', hp: 640, dmg: 256, hs: 1.4, spd: 1.0, rng: 5.5, r: 0.4, mass: 5, tg: 'ag', proj: 'orb', splash: 1.5, vis: 1.0, tags: ['ranged', 'aa', 'splash', 'support'], d: 'Hurls exploding fireballs into crowds of air and ground troops.' },
+  lancer: { n: 'Lancer', cost: 5, type: 'troop', rar: 'epic', hp: 1843, dmg: 392, hs: 1.4, spd: 1.0, rng: 1.2, r: 0.6, mass: 10, tg: 'g', charge: true, vis: 1.2, tags: ['win', 'melee', 'dps'], d: 'After a short run he charges at double speed for double damage.' },
+  skybomber: { n: 'Sky Bomber', cost: 5, type: 'troop', rar: 'epic', hp: 1950, dmg: 640, hs: 2.0, spd: 1.0, rng: 0.3, r: 0.6, mass: 8, tg: 'b', air: true, deathDmg: 272, vis: 1.25, tags: ['win', 'air'], d: 'Drifts to buildings and drops heavy bombs. Explodes when popped.' },
+  colossus: { n: 'Colossus', cost: 7, type: 'troop', rar: 'epic', hp: 3610, dmg: 767, hs: 1.8, spd: 0.75, rng: 1.2, r: 0.8, mass: 20, tg: 'g', vis: 1.6, tags: ['tank', 'tankkiller', 'melee'], d: 'An unstoppable armored titan. Slow, heavy and terrifying.' },
+  cannon: { n: 'Ballista', cost: 3, type: 'building', rar: 'common', hp: 824, dmg: 212, hs: 0.9, rng: 5.5, r: 0.9, tg: 'g', life: 30, proj: 'cball', vis: 1.0, tags: ['building', 'defense'], d: 'A bolt-firing turret that distracts ground troops. Decays over 30s.' },
+  tomb: { n: 'Bone Tomb', cost: 3, type: 'building', rar: 'rare', hp: 524, r: 0.9, life: 40, spawn: 'skel', spawnEvery: 3.1, deathSpawn: 4, vis: 1.0, tags: ['building', 'spawner'], d: 'Raises a skeleton every few seconds. Four more burst out when destroyed.' },
+  fireball: { n: 'Firepot', cost: 4, type: 'spell', rar: 'rare', dmg: 689, rad: 2.5, tmul: 0.3, spd: 12, knock: true, tags: ['spell'], d: 'Blasts an area and knocks back small troops.' },
+  arrows: { n: 'Volley', cost: 3, type: 'spell', rar: 'common', dmg: 122, waves: 3, rad: 4, tmul: 0.3, spd: 16, tags: ['spell', 'aswarm'], d: 'Three volleys rain on a wide area. Perfect against swarms.' },
+  zap: { n: 'Sparkbolt', cost: 2, type: 'spell', rar: 'common', dmg: 192, rad: 2.5, tmul: 0.3, delay: 4, stun: 0.5, tags: ['spell', 'aswarm'], d: 'Lightning strikes instantly and stuns everything briefly.' },
+  freeze: { n: 'Frostbind', cost: 4, type: 'spell', rar: 'epic', dmg: 150, rad: 3, tmul: 0.3, delay: 4, frz: 4, tags: ['spell'], d: 'Freezes troops, buildings and towers solid for 4 seconds.' },
+  rocket: { n: 'Thunderkeg', cost: 6, type: 'spell', rar: 'rare', dmg: 1484, rad: 2, tmul: 0.3, spd: 8, tags: ['spell'], d: 'Massive damage to a small area. Slow to arrive.' },
+  gobdrop: { n: 'Scamp Sack', cost: 3, type: 'spell', rar: 'epic', spd: 10, spawn: 'goblins', anywhere: true, tags: ['win', 'spell'], d: 'Fling a sack of scamps anywhere in the arena.' },
+  spearlings: { n: 'Spearlings', cost: 2, type: 'troop', rar: 'common', count: 3, hp: 150, dmg: 77, hs: 1.7, spd: 1.75, rng: 5, r: 0.32, mass: 2, tg: 'ag', proj: 'spear', vis: 0.78, tags: ['ranged', 'aa', 'swarm', 'cheap'], d: 'Three scamps with throwing spears. Cheap ranged chip damage that hits air.' },
+  brutes: { n: 'Brutes', cost: 5, type: 'troop', rar: 'common', count: 5, hp: 636, dmg: 159, hs: 1.4, spd: 1.0, rng: 0.7, r: 0.45, mass: 5, tg: 'g', vis: 0.98, tags: ['melee', 'dps', 'tankkiller'], d: 'Five burly axe-swingers. Shred tanks, but splash makes them sad.' },
+  gargoyle: { n: 'Gargoyle', cost: 3, type: 'troop', rar: 'rare', hp: 800, dmg: 312, hs: 1.6, spd: 1.5, rng: 1.6, r: 0.5, mass: 5, tg: 'ag', air: true, vis: 1.0, tags: ['air', 'aa', 'dps'], d: 'A stone-winged brute that hits hard and soaks a surprising amount of damage.' },
+  mortar: { siege: true, n: 'Siege Lobber', cost: 4, type: 'building', rar: 'common', hp: 1200, dmg: 330, hs: 4.5, rng: 11.5, minRng: 3, r: 0.9, tg: 'g', life: 30, proj: 'mbomb', splash: 1.5, vis: 1.0, tags: ['building', 'siege', 'splash'], d: 'Lobs shells from very long range. Blind to anything standing right next to it.' },
+  pump: { n: 'Amber Well', cost: 6, type: 'building', rar: 'rare', hp: 888, r: 0.9, life: 70, gen: 7.5, vis: 1.0, tags: ['building', 'econ'], d: 'Taps amber sap: one mana every 7.5 seconds while it stands. Protect your investment.' },
+  ramcrew: { n: 'Log Rammers', cost: 4, type: 'troop', rar: 'rare', hp: 967, dmg: 286, hs: 0.4, spd: 1.0, rng: 0.4, r: 0.6, mass: 9, tg: 'b', charge: true, kamikaze: true, spawn: 'brute', deathSpawn: 2, vis: 1.05, tags: ['win', 'melee'], d: 'Two brutes and a log. Charges a building, smashes it, then the brutes keep swinging.' },
+  hexwitch: { n: 'Hexwitch', cost: 5, type: 'troop', rar: 'epic', hp: 696, dmg: 110, hs: 1.1, spd: 1.0, rng: 5, r: 0.4, mass: 5, tg: 'ag', proj: 'hexbolt', splash: 1.0, summon: 'skel', summonN: 3, summonEvery: 7, summonFirst: 1, vis: 1.0, tags: ['ranged', 'aa', 'splash', 'support', 'spawner'], d: 'Raises three skeletons every seven seconds and hexes crowds from range.' },
+  sprite: { n: 'Frost Sprite', cost: 1, type: 'troop', rar: 'common', hp: 190, dmg: 110, hs: 0.3, spd: 2.0, rng: 2.5, r: 0.28, mass: 1, tg: 'ag', kamikaze: true, splash: 1.5, frz: 1.2, vis: 0.7, tags: ['cheap', 'splash'], d: 'Leaps onto enemies and bursts into ice, freezing everything nearby for a moment.' },
+  blight: { n: 'Blight', cost: 4, type: 'spell', rar: 'epic', dmg: 70, waves: 8, waveT: 20, rad: 3.5, tmul: 0.3, delay: 4, tags: ['spell', 'aswarm'], d: 'A choking spore cloud that eats away at everything inside for eight seconds.' },
+  mend: { n: 'Mend', cost: 3, type: 'spell', rar: 'rare', heal: 140, waves: 4, waveT: 15, rad: 3.5, delay: 4, tags: ['spell', 'heal'], d: 'Soothing amber light. Heals your troops and buildings in the area four times.' },
+};
+// Spawned-only units
+// prettier-ignore
+const UNITS = Object.assign({}, CARDS, {
+  skel: { n: 'Skeleton', type: 'troop', rar: 'common', hp: 81, dmg: 81, hs: 1.0, spd: 1.5, rng: 0.45, r: 0.25, mass: 1, tg: 'g', vis: 0.7, art: 'bonehorde' },
+  brute: { n: 'Brute', type: 'troop', rar: 'common', hp: 636, dmg: 159, hs: 1.4, spd: 1.0, rng: 0.7, r: 0.45, mass: 5, tg: 'g', vis: 0.98, art: 'brutes', tags: ['melee'] },
+});
+const CARD_IDS = Object.keys(CARDS);
+
+// Formation offsets (precomputed literals so every engine agrees)
+// prettier-ignore
+const FORM = {
+  1: [[0, 0]],
+  2: [[-0.6, 0], [0.6, 0]],
+  3: [[0, -0.5], [-0.55, 0.4], [0.55, 0.4]],
+  4: [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]],
+  5: [[0, 0], [-0.7, -0.5], [0.7, -0.5], [-0.7, 0.55], [0.7, 0.55]],
+  12: [[0, -0.45], [0.45, 0], [0, 0.45], [-0.45, 0], [0, -1.1], [0.78, -0.78], [1.1, 0], [0.78, 0.78], [0, 1.1], [-0.78, 0.78], [-1.1, 0], [-0.78, -0.78]],
+};
+
+const START_CARDS = ['knight', 'archers', 'goblins', 'giant', 'arrows', 'fireball', 'cannon', 'bonehorde'];
+
+// Arena themes
+// prettier-ignore
+const THEMES = {
+  meadow: { g1: '#7fcf5a', g2: '#73c04f', edge: '#5c9e3c', path: '#d9c38f', water: '#3db4e8', water2: '#7fd9ff', stone: '#b9b4a8', deco: 'flowers', sky: '#9be36f', border: '#4c8a32' },
+  forest: { g1: '#5fae4a', g2: '#529f40', edge: '#3d7a2e', path: '#b89a68', water: '#2f9fc9', water2: '#6cd0ee', stone: '#9a9a8a', deco: 'mushrooms', sky: '#3f7d34', border: '#2f5f25' },
+  boneyard: { g1: '#9aa886', g2: '#8d9b7a', edge: '#6f7b5f', path: '#c4b89c', water: '#5a8f7a', water2: '#8fd1a8', stone: '#a7a39a', deco: 'bones', sky: '#59614e', border: '#4a5240' },
+  canyon: { g1: '#e2b56c', g2: '#d6a85e', edge: '#b9874a', path: '#f0d49b', water: '#3fa7d6', water2: '#86d6f5', stone: '#c99a63', deco: 'cactus', sky: '#d39a55', border: '#a06d36' },
+  farm: { g1: '#94d067', g2: '#86c25b', edge: '#6a9e45', path: '#cfae75', water: '#3db4e8', water2: '#7fd9ff', stone: '#b5a78a', deco: 'hay', sky: '#8ccc5e', border: '#5d8a3a' },
+  cliffs: { g1: '#76bc9a', g2: '#6ab08e', edge: '#62a98a', path: '#e7e0c8', water: '#5fc3f0', water2: '#b6ecff', stone: '#c9d2d6', deco: 'clouds', sky: '#bfe8ff', border: '#6f9fb3' },
+  forge: { g1: '#8b8f96', g2: '#7f838a', edge: '#5d6066', path: '#b0a294', water: '#e8762d', water2: '#ffc04a', stone: '#6b6e74', deco: 'anvils', sky: '#4a4d52', border: '#3a3c40', lava: true },
+  snow: { g1: '#bccfdf', g2: '#afc4d6', edge: '#86a0b6', path: '#e6eff6', water: '#6fb7de', water2: '#d8f3ff', stone: '#a9bccb', deco: 'pines', sky: '#cfe4f2', border: '#8fa9bd', ice: true },
+  volcano: { g1: '#6d5a52', g2: '#64524a', edge: '#4a3c36', path: '#8a6d5a', water: '#ff5a1f', water2: '#ffd04a', stone: '#57483f', deco: 'rocks', sky: '#3a2a25', border: '#2c201c', lava: true },
+  autumn: { g1: '#b5b85a', g2: '#a9ab52', edge: '#7f8a3c', path: '#e0c08a', water: '#3fa0c8', water2: '#86d0ee', stone: '#bcae98', deco: 'flowers', sky: '#c9874a', border: '#8a5a2a' },
+  marsh: { g1: '#6f9a6a', g2: '#648e60', edge: '#4a6f4c', path: '#a8a07a', water: '#4f8f7a', water2: '#9fd6b8', stone: '#8f948a', deco: 'mushrooms', sky: '#3f5f52', border: '#2f4a3c' },
+  dusk: { g1: '#7f93b8', g2: '#7488ad', edge: '#55688f', path: '#d8c6d8', water: '#5a6fd6', water2: '#a8b8ff', stone: '#a89cb8', deco: 'flowers', sky: '#4a3d6e', border: '#3a2f55' },
+  badlands: { g1: '#c9805a', g2: '#bd7550', edge: '#9a5a3c', path: '#ecc89a', water: '#3fa7d6', water2: '#86d6f5', stone: '#b87a5a', deco: 'cactus', sky: '#b85a3a', border: '#7a3a22' },
+  royal: { g1: '#86d06a', g2: '#79c35e', edge: '#5aa042', path: '#e8d7a8', water: '#3aa9e6', water2: '#9be3ff', stone: '#d8d0bf', deco: 'banners', sky: '#7ec85e', border: '#b8902f' },
+};
+
+// Campaign stages. ai: think(s) react(s) err aggro jitter smart
+// prettier-ignore
+const STAGES = [
+  { name: 'Pip the Squire', title: 'Training Meadow', theme: 'meadow', deck: ['knight', 'archers', 'goblins', 'giant', 'arrows', 'fireball', 'cannon', 'bonehorde'], ai: { think: 2.4, react: 2.2, err: 0.45, aggro: 9.6, jitter: 1.6, smart: 0.2 }, mul: { hp: 0.85, dmg: 0.85 }, reward: ['bomber', 'zap'], av: { skin: '#f2c7a0', hair: '#c8742b', helm: 'squire', beard: false, coat: '#6fa8dc', eyes: 'wide' }, quote: 'Um... is this the right arena?', taunts: ['Oops!', 'Good luck!', 'Wow!', 'Hehe!'] },
+  { name: 'Grizzle', title: 'Scamp Thicket', theme: 'forest', deck: ['goblins', 'bonehorde', 'bats', 'bomber', 'zap', 'arrows', 'boar', 'cannon'], ai: { think: 1.9, react: 1.7, err: 0.33, aggro: 8.8, jitter: 1.2, smart: 0.35 }, mul: { hp: 0.88, dmg: 0.88 }, reward: ['rifleman', 'bats'], av: { skin: '#7cc44a', hair: '#3a2a18', helm: 'goblin', beard: false, coat: '#8a5a2b', eyes: 'sly' }, quote: 'Shinies! Give Grizzle the shinies!', taunts: ['Hee hee!', 'Mine!', 'Grr!', 'Stab stab!'] },
+  { name: 'Old Mortis', title: 'Whispering Boneyard', theme: 'boneyard', deck: ['tomb', 'bonehorde', 'giant', 'bomber', 'archers', 'knight', 'arrows', 'fireball'], ai: { think: 1.7, react: 1.5, err: 0.27, aggro: 8.6, jitter: 1.0, smart: 0.45 }, mul: { hp: 0.91, dmg: 0.91 }, reward: ['boar', 'tomb'], av: { skin: '#e8e4d8', hair: '#e8e4d8', helm: 'skull', beard: false, coat: '#4b3a5c', eyes: 'hollow' }, quote: 'Rattle... rattle... your crowns are mine.', taunts: ['Rattle!', 'Heh heh.', 'Rise!', '...'] },
+  { name: 'Marksman Wren', title: 'Sunscorch Canyon', theme: 'canyon', deck: ['archers', 'rifleman', 'pyro', 'knight', 'cannon', 'arrows', 'fireball', 'giant'], ai: { think: 1.5, react: 1.3, err: 0.22, aggro: 8.4, jitter: 0.9, smart: 0.55 }, mul: { hp: 0.9, dmg: 0.9 }, reward: ['valkyrie', 'whelp'], av: { skin: '#e0ac7e', hair: '#3b2416', helm: 'feather', beard: false, coat: '#b5562b', eyes: 'focused' }, quote: 'Hold still. This will only sting a little.', taunts: ['Bullseye!', 'Too slow!', 'Nice shot.', 'Hmph.'] },
+  { name: 'Sir Hamm', title: 'Bristleback Farm', theme: 'farm', deck: ['boar', 'ironclad', 'zap', 'arrows', 'cannon', 'bats', 'bonehorde', 'knight'], ai: { think: 1.25, react: 1.1, err: 0.17, aggro: 8.0, jitter: 0.7, smart: 0.65 }, mul: { hp: 0.99, dmg: 0.99 }, reward: ['pyro', 'freeze'], av: { skin: '#f0b89a', hair: '#7a4a22', helm: 'none', beard: true, coat: '#3f7d3a', eyes: 'happy' }, quote: 'Hog roast tonight! Yours, mind.', taunts: ['HOG RIDER-- er, BOAR!', 'Hah!', 'Yeehaw!', 'Oof.'] },
+  { name: 'Skyqueen Vessa', title: 'Cloudspire Cliffs', theme: 'cliffs', deck: ['whelp', 'bats', 'skybomber', 'rifleman', 'freeze', 'arrows', 'knight', 'valkyrie'], ai: { think: 1.05, react: 0.95, err: 0.13, aggro: 7.8, jitter: 0.6, smart: 0.72 }, mul: { hp: 1, dmg: 1 }, reward: ['ironclad', 'gobdrop'], av: { skin: '#f6d2c0', hair: '#e9f4ff', helm: 'tiara', beard: false, coat: '#5aa0d8', eyes: 'cool' }, quote: 'Look up, little ground-walker.', taunts: ['Soar!', 'Look up!', 'Lovely.', 'Hmm.'] },
+  { name: 'Ironjaw', title: 'The Great Forge', theme: 'forge', deck: ['giant', 'colossus', 'pyro', 'rifleman', 'whelp', 'fireball', 'zap', 'bonehorde'], ai: { think: 0.9, react: 0.8, err: 0.1, aggro: 8.6, jitter: 0.5, smart: 0.8 }, mul: { hp: 1.04, dmg: 1.04 }, reward: ['lancer', 'skybomber'], av: { skin: '#c98d6a', hair: '#222', helm: 'horned', beard: true, coat: '#555b66', eyes: 'angry' }, quote: 'I forge titans. You forge excuses.', taunts: ['CRUSH!', 'Ha!', 'Strong!', 'Grrr.'] },
+  { name: 'Frostmother Ysolde', title: 'Glacier Hollow', theme: 'ice', deck: ['freeze', 'rocket', 'valkyrie', 'cannon', 'tomb', 'archers', 'lancer', 'zap'], ai: { think: 0.75, react: 0.65, err: 0.07, aggro: 7.6, jitter: 0.4, smart: 0.88 }, mul: { hp: 1.02, dmg: 1.02 }, reward: ['rocket'], av: { skin: '#dfe9f2', hair: '#bfe3ff', helm: 'ice', beard: false, coat: '#3e6f9a', eyes: 'cold' }, quote: 'Patience. Everything freezes eventually.', taunts: ['Chill.', 'Frozen!', 'Cold one.', 'Brr.'] },
+  { name: 'Pyre Lord Ashka', title: 'Cinder Caldera', theme: 'volcano', deck: ['fireball', 'rocket', 'pyro', 'bomber', 'whelp', 'giant', 'valkyrie', 'lancer'], ai: { think: 0.6, react: 0.5, err: 0.05, aggro: 7.4, jitter: 0.3, smart: 0.94 }, mul: { hp: 1.01, dmg: 1.01 }, reward: ['colossus'], av: { skin: '#a8553a', hair: '#ff7b2e', helm: 'flame', beard: false, coat: '#3a1d17', eyes: 'fire' }, quote: 'Everything burns. Especially towers.', taunts: ['BURN!', 'Ha ha ha!', 'Hot!', 'Grr.'] },
+  { name: 'King Aurelian', title: 'The Golden Throne', theme: 'royal', deck: ['ironclad', 'boar', 'rifleman', 'valkyrie', 'zap', 'fireball', 'cannon', 'bats'], ai: { think: 0.45, react: 0.35, err: 0.02, aggro: 7.2, jitter: 0.2, smart: 1.0 }, mul: { hp: 1.03, dmg: 1.03 }, reward: [], av: { skin: '#f0c49c', hair: '#f5f5f5', helm: 'crown', beard: true, coat: '#7b2d8e', eyes: 'regal' }, quote: 'Kneel, and I may let you keep one tower.', taunts: ['Kneel.', 'Hah!', 'Well played.', 'Hmm...'] },
+];
+// Act II: the Wildlands
+// prettier-ignore
+STAGES.push(
+  { act: 2, name: 'Huntress Kesh', title: 'Amberwood Hollow', theme: 'autumn', deck: ['spearlings', 'sprite', 'knight', 'archers', 'boar', 'arrows', 'zap', 'cannon'], ai: { think: 0.55, react: 0.45, err: 0.04, aggro: 7.4, jitter: 0.3, smart: 0.9 }, mul: { hp: 1, dmg: 1 }, reward: ['spearlings', 'sprite'], av: { skin: '#d9a27a', hair: '#b5462a', helm: 'hood', beard: false, coat: '#5f7a3a', eyes: 'focused' }, quote: 'The woods have eyes. Mostly mine.', taunts: ['Tracked you.', 'Swift!', 'Clean shot.', 'Tch.'] },
+  { act: 2, name: 'Brother Grub', title: 'Mirefen Marsh', theme: 'marsh', deck: ['brutes', 'spearlings', 'tomb', 'bomber', 'zap', 'fireball', 'giant', 'sprite'], ai: { think: 0.52, react: 0.42, err: 0.035, aggro: 7.3, jitter: 0.3, smart: 0.9 }, mul: { hp: 1.13, dmg: 1.13 }, reward: ['brutes'], av: { skin: '#b8c48a', hair: '#4a3a22', helm: 'shaggy', beard: true, coat: '#6a5a3a', eyes: 'happy' }, quote: 'Mud is just ground that learned to hug.', taunts: ['Squelch!', 'Hah!', 'Nice one.', 'Bleh.'] },
+  { act: 2, name: 'Sister Lune', title: 'Moonwell Rise', theme: 'dusk', deck: ['gargoyle', 'whelp', 'bats', 'rifleman', 'freeze', 'arrows', 'valkyrie', 'sprite'], ai: { think: 0.5, react: 0.4, err: 0.03, aggro: 7.2, jitter: 0.25, smart: 0.92 }, mul: { hp: 1.03, dmg: 1.03 }, reward: ['gargoyle'], av: { skin: '#e8d8f0', hair: '#d8e0ff', helm: 'tiara', beard: false, coat: '#4a3d6e', eyes: 'cool' }, quote: 'The stars told me you would come. They laughed a bit.', taunts: ['Moonrise.', 'Look up.', 'Lovely.', 'Hm.'] },
+  { act: 2, name: 'Captain Brask', title: 'Dune Sea Battery', theme: 'desert', deck: ['mortar', 'rifleman', 'knight', 'cannon', 'rocket', 'arrows', 'giant', 'spearlings'], ai: { think: 0.48, react: 0.38, err: 0.03, aggro: 7.2, jitter: 0.25, smart: 0.93 }, mul: { hp: 1.01, dmg: 1.01 }, reward: ['mortar'], av: { skin: '#c98d6a', hair: '#3a2a1a', helm: 'feather', beard: true, coat: '#8a3a22', eyes: 'focused' }, quote: 'Range, elevation, fire. You are well within all three.', taunts: ['FIRE!', 'Bracket!', 'Good hit.', 'Reload!'] },
+  { act: 2, name: 'Ruk & Rok', title: 'Splintered Crossing', theme: 'forest', deck: ['ramcrew', 'brutes', 'gobdrop', 'zap', 'arrows', 'valkyrie', 'bats', 'cannon'], ai: { think: 0.45, react: 0.36, err: 0.025, aggro: 7.0, jitter: 0.25, smart: 0.94 }, mul: { hp: 1.06, dmg: 1.06 }, reward: ['ramcrew'], av: { skin: '#efb48a', hair: '#8a4a22', helm: 'shaggy', beard: true, coat: '#7a5a3a', eyes: 'angry' }, quote: 'Ruk holds the log. Rok holds the other end. You hold still.', taunts: ['BONK!', 'Heave!', 'Oof, nice.', 'Ow.'] },
+  { act: 2, name: 'Abbess Maren', title: 'Lantern Cloister', theme: 'stone', deck: ['mend', 'giant', 'rifleman', 'pyro', 'knight', 'zap', 'archers', 'freeze'], ai: { think: 0.42, react: 0.34, err: 0.02, aggro: 7.0, jitter: 0.2, smart: 0.95 }, mul: { hp: 1.02, dmg: 1.02 }, reward: ['mend'], av: { skin: '#f2d0b8', hair: '#f0e8dc', helm: 'hood', beard: false, coat: '#e0a040', eyes: 'happy' }, quote: 'I will mend what you break. Every single time.', taunts: ['Be well.', 'Patience.', 'Kindly done.', 'Oh dear.'] },
+  { act: 2, name: 'Hexmother Vey', title: 'Gloomroot Bog', theme: 'marsh', deck: ['hexwitch', 'tomb', 'bonehorde', 'blight', 'giant', 'bats', 'sprite', 'fireball'], ai: { think: 0.4, react: 0.32, err: 0.02, aggro: 6.9, jitter: 0.2, smart: 0.96 }, mul: { hp: 1.21, dmg: 1.21 }, reward: ['hexwitch'], av: { skin: '#c9e0b0', hair: '#2a1a3a', helm: 'witch', beard: false, coat: '#3a2450', eyes: 'sly' }, quote: 'Rise, my darlings. Supper has arrived.', taunts: ['Cackle!', 'Rise!', 'Clever.', 'Hss.'] },
+  { act: 2, name: 'Plaguelord Sorn', title: 'Ashen Fields', theme: 'boneyard', deck: ['blight', 'mortar', 'bomber', 'bonehorde', 'gargoyle', 'colossus', 'tomb', 'zap'], ai: { think: 0.37, react: 0.3, err: 0.015, aggro: 6.9, jitter: 0.2, smart: 0.97 }, mul: { hp: 1.17, dmg: 1.17 }, reward: ['blight'], av: { skin: '#a8b090', hair: '#4a4a3a', helm: 'skull', beard: false, coat: '#4a5a3a', eyes: 'hollow' }, quote: 'Breathe deep. It helps it spread.', taunts: ['Cough.', 'Spread!', 'Hmph.', 'Rot.'] },
+  { act: 2, name: 'Magnate Oriel', title: 'Amber Refinery', theme: 'forge', deck: ['pump', 'colossus', 'lancer', 'mend', 'rocket', 'gargoyle', 'brutes', 'zap'], ai: { think: 0.34, react: 0.28, err: 0.01, aggro: 6.8, jitter: 0.15, smart: 0.98 }, mul: { hp: 0.99, dmg: 0.99 }, reward: ['pump'], av: { skin: '#f0c49c', hair: '#c9a040', helm: 'crown', beard: true, coat: '#c97a20', eyes: 'regal' }, quote: 'Every drop of sap is profit. Every tower is a line item.', taunts: ['Profit!', 'Invest!', 'Costly.', 'A loss.'] },
+  { act: 2, name: 'Queen Seraphine', title: 'Sunfall Citadel', theme: 'dusk', deck: ['ramcrew', 'hexwitch', 'lancer', 'whelp', 'freeze', 'fireball', 'sprite', 'mortar'], ai: { think: 0.3, react: 0.24, err: 0.0, aggro: 6.6, jitter: 0.12, smart: 1.0 }, mul: { hp: 1.13, dmg: 1.13 }, reward: [], av: { skin: '#e8c0a0', hair: '#f2d27a', helm: 'crown', beard: false, coat: '#3a2f55', eyes: 'regal' }, quote: 'The sun sets on every crown but mine.', taunts: ['Bow.', 'Radiant.', 'Well fought.', 'Hm!'] },
+);
+const DEFAULT_DECK = START_CARDS.slice();

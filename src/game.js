@@ -1,0 +1,565 @@
+'use strict';
+// Runs one battle: steps the simulation in real time, passes events to the renderer and sound, handles
+// dragging cards, and keeps two phones in step in multiplayer.
+//
+// Multiplayer is lockstep. Each phone sends its commands stamped with a tick a few ticks ahead (D), and
+// nobody simulates a tick until both sides' commands for it have arrived. Every 40 ticks the phones compare
+// a hash of the state; if they ever differ, the host sends its whole state and the guest continues from it.
+//
+// Messages: f = commands for tick n, h = state hash, s = full state, emo = emote, ff = forfeit,
+// bye = left, ping/pong = round-trip time.
+const Battle = (() => {
+  let S = null, // the simulation state
+    mode = 'none',
+    me = 0,
+    ai = null, // the opponent, in 'ai' mode
+    ai2 = null, // plays our side too, for tests
+    conn = null,
+    acc = 0, // real time not simulated yet
+    paused = false;
+  let theme = 'meadow',
+    opts = null,
+    onEnd = null,
+    endShown = false,
+    endTimer = 0;
+  let local = [], // our commands waiting for the next tick
+    seq = 0,
+    pending = []; // cards played but not on the field yet, drawn as ghosts
+  // lockstep
+  let D = 3, // how many ticks ahead commands are sent
+    sent = -1, // last tick we sent commands for
+    inp = [new Map(), new Map()], // tick -> commands, per player
+    hashes = new Map(),
+    rHashes = new Map(), // the other phone's hashes
+    stallT = 0, // how long we've been waiting for the other side
+    desyncs = 0,
+    lastRecv = 0,
+    rtt = 0; // round-trip time in ms
+  // What the renderer needs besides the simulation: selection, drag, messages.
+  const ui = {
+    me: 0,
+    theme: 'meadow',
+    sel: null,
+    drag: null,
+    pending: [],
+    pendingCost: 0,
+    toast: null,
+    pausable: false,
+    oppAvatar: null,
+    oppSub: '',
+    netInfo: '',
+    netWarn: false,
+    shake: true,
+    noHud: false,
+  };
+  let demo = null,
+    auto = null;
+
+  // Starts a battle. o.mode is 'ai' or 'net'; o.me is the side this player controls; o.onEnd gets the result. The other
+  // fields go to Sim.create or the HUD.
+  function start(o) {
+    opts = o;
+    mode = o.mode;
+    me = o.me || 0;
+    theme = o.theme || 'meadow';
+    S = Sim.create({
+      seed: o.seed,
+      decks: o.decks,
+      names: o.names,
+      mods: o.mods,
+      erate: o.erate,
+      startE: o.startE,
+      rules: o.rules,
+    });
+    R.clear();
+    acc = 0;
+    paused = false;
+    endShown = false;
+    endTimer = 0;
+    local = [];
+    pending = [];
+    seq = 0;
+    ai = null;
+    ai2 = null;
+    if (mode === 'ai')
+      ai = new AIPlayer(1, o.aiProf, {
+        passive: o.passive,
+        onEmote: s => {
+          R.bubble(1, s);
+          Sound.play('emote');
+        },
+      });
+    Object.assign(ui, {
+      me,
+      theme,
+      sel: null,
+      drag: null,
+      pending: [],
+      pendingCost: 0,
+      toast: null,
+      pausable: mode === 'ai',
+      oppAvatar: o.oppAvatar || null,
+      oppSub: o.oppSub || '',
+      netInfo: '',
+      netWarn: false,
+      noHud: false,
+    });
+    onEnd = o.onEnd || null;
+    if (mode === 'net') {
+      conn = o.conn;
+      D = o.delay || 3;
+      sent = D - 1;
+      inp = [new Map(), new Map()];
+      hashes.clear();
+      rHashes.clear();
+      stallT = 0;
+      desyncs = 0;
+      lastRecv = performance.now();
+      conn.setHandler(onNet);
+      conn.onclose = r => {
+        if (S && !S.over) {
+          finish(-2, r || 'Opponent disconnected');
+        }
+      };
+    }
+    Sound.music('battle', { dark: ['eclipse', 'storm', 'boneyard', 'volcano', 'marsh', 'lava'].indexOf(o.theme) >= 0 });
+    Sound.setIntense(0);
+    Sound.ambience(o.theme || 'meadow');
+    R.banner('FIGHT!', '#f39a4a', 1.2);
+    setTimeout(() => Sound.play('horn', 0.55), 100);
+  }
+  // Ends the battle and lets go of the connection.
+  function stop() {
+    S = null;
+    mode = 'none';
+    ai = null;
+    if (conn) {
+      conn.onclose = null;
+    }
+  }
+  // Is a battle running?
+  function active() {
+    return !!S && mode !== 'none';
+  }
+
+  // --------- network messages during battle
+  function onNet(m) {
+    lastRecv = performance.now();
+    if (!S) {
+      if (opts && opts.onNetIdle) opts.onNetIdle(m);
+      return;
+    }
+    switch (m.t) {
+      case 'f':
+        inp[1 - me].set(
+          m.n,
+          (m.c || []).map(c => ({ p: 1 - me, c: c.c, x: c.x, y: c.y, s: c.s })),
+        );
+        break;
+      case 'h':
+        rHashes.set(m.n, m.h);
+        checkHash(m.n);
+        break;
+      case 's':
+        if (me === 1) applySnap(m);
+        break;
+      case 'emo':
+        R.bubble(1 - me, String(m.s).slice(0, 24));
+        Sound.play('emote');
+        break;
+      case 'ping':
+        conn.send({ t: 'pong', ts: m.ts });
+        break;
+      case 'pong':
+        rtt = performance.now() - m.ts;
+        break;
+      case 'bye':
+        finish(-2, 'Opponent left the match');
+        break;
+      case 'ff':
+        finish(me, 'Opponent forfeited');
+        break;
+      default:
+        if (opts && opts.onNetIdle) opts.onNetIdle(m);
+    }
+  }
+  // Compares both phones' hashes for tick n once both are in. On a mismatch the host sends its state.
+  function checkHash(n) {
+    if (!hashes.has(n) || !rHashes.has(n)) return;
+    if (hashes.get(n) !== rHashes.get(n)) {
+      desyncs++;
+      if (me === 0) conn.send({ t: 's', n: S.tick, st: Sim.serialize(S) });
+    }
+    hashes.delete(n);
+    rHashes.delete(n);
+  }
+  // Guest: replaces the state with the host's, then re-runs the ticks it was ahead by.
+  function applySnap(m) {
+    const cur = S.tick;
+    const NS = Sim.restore(m.st);
+    // re-simulate forward if we were ahead
+    while (NS.tick < cur) {
+      const T = NS.tick;
+      Sim.step(NS, cmdsFor(T));
+      NS.ev = [];
+    }
+    S = NS;
+    desyncs++;
+  }
+  // Both players' commands for tick T.
+  function cmdsFor(T) {
+    return (inp[0].get(T) || []).concat(inp[1].get(T) || []);
+  }
+
+  // --------- frame
+  function frame(dt) {
+    if (!S) return;
+    if (ui.toast) {
+      ui.toast.t -= dt;
+      if (ui.toast.t <= 0) ui.toast = null;
+    }
+    if (!paused && !S.over) {
+      acc += dt;
+      let steps = 0;
+      if (mode === 'net') {
+        const maxSteps = 6;
+        let stalled = false;
+        while (acc >= DT && steps < maxSteps) {
+          const T = S.tick;
+          if (auto && sent < T + D) {
+            const c = auto.tick(S);
+            if (c) local.push({ p: me, c: c.c, x: c.x, y: c.y, s: seq++ });
+          }
+          while (sent < T + D) {
+            sent++;
+            const cs = local.splice(0);
+            inp[me].set(sent, cs);
+            conn.send({ t: 'f', n: sent, c: cs.map(c => ({ c: c.c, x: c.x, y: c.y, s: c.s })) });
+          }
+          if (T >= D && !inp[1 - me].has(T)) {
+            stalled = true;
+            break;
+          }
+          doStep(cmdsFor(T));
+          if (T > 700) {
+            inp[0].delete(T - 700);
+            inp[1].delete(T - 700);
+          }
+          if (S.tick % 40 === 0) {
+            hashes.set(S.tick, Sim.hash(S));
+            conn.send({ t: 'h', n: S.tick, h: hashes.get(S.tick) });
+            checkHash(S.tick);
+          }
+          acc -= DT;
+          steps++;
+          if (S.over) break;
+        }
+        // catch up a little faster when behind, otherwise cap accumulator
+        if (stalled) {
+          stallT += dt;
+          acc = Math.min(acc, DT * 3);
+        } else stallT = 0;
+        ui.netWarn = stallT > 0.6;
+        ui.netInfo =
+          (stallT > 0.6 ? 'Waiting for opponent… ' : '') +
+          (rtt ? Math.round(rtt) + 'ms' : '') +
+          (desyncs ? ' · resync ' + desyncs : '');
+        if (stallT > 12) finish(-2, 'Connection lost');
+        if (Math.random() < dt / 2) conn.send({ t: 'ping', ts: performance.now() });
+      } else {
+        while (acc >= DT && steps < 5) {
+          const cs = local.splice(0);
+          if (ai) {
+            const c = ai.tick(S);
+            if (c) {
+              c.p = 1;
+              cs.push(c);
+            }
+          }
+          if (ai2) {
+            const c = ai2.tick(S);
+            if (c) {
+              c.p = 0;
+              cs.push(c);
+            }
+          }
+          doStep(cs);
+          acc -= DT;
+          steps++;
+          if (S.over) break;
+        }
+        if (acc > DT * 5) acc = DT * 5;
+      }
+    }
+    // pending (issued but not executed) commands
+    ui.pending = pending.map(p => p.c);
+    ui.pendingCost = pending.reduce((a, p) => a + CARDS[p.c].cost, 0);
+    const alpha = paused || S.over ? 1 : Math.min(1, acc / DT);
+    R.frame(S, alpha, paused ? 0 : dt, ui);
+    if (S.over && !endShown) {
+      endTimer += dt;
+      if (endTimer > 1.6) {
+        endShown = true;
+        showEnd();
+      }
+    }
+  }
+  // One simulation tick, plus the effects and sounds for what happened in it.
+  function doStep(cmds) {
+    Sim.step(S, cmds);
+    const ev = S.ev;
+    S.ev = [];
+    // clear executed pendings
+    pending = pending.filter(p => p.tick > S.tick - 1);
+    if (ev.length) {
+      R.onEvents(ev, S);
+      sounds(ev);
+    }
+    if (S.tick === X2_T) Sound.setIntense(1);
+  }
+  // Plays the sounds for a batch of events.
+  function sounds(ev) {
+    Sound.events(ev, S, me);
+  }
+
+  // Ends the match for a reason outside the rules (forfeit, lost connection). winner -2 means nobody.
+  function finish(winner, reason) {
+    if (!S || S.over) return;
+    S.over = true;
+    S.winner = winner;
+    S.reason = reason;
+    endTimer = 1.0;
+  }
+  // Hands the result to the results screen.
+  function showEnd() {
+    Sound.play(S.winner === me ? 'win' : S.winner === -1 ? 'crown' : 'lose');
+    if (onEnd) onEnd({ winner: S.winner, me, crowns: [S.players[0].crowns, S.players[1].crowns], reason: S.reason, mode, S });
+  }
+
+  // --------- commands
+  // Short message over the battlefield, like "Not enough mana!".
+  function toast(s) {
+    ui.toast = { s, t: 1.6 };
+    Sound.play('error');
+  }
+  // Plays the card in a hand slot at a spot, if it's affordable and allowed there. The simulation checks again when the
+  // command runs.
+  function tryDeploy(slot, wx, wy) {
+    if (!S || S.over || paused) return false;
+    const P = S.players[me],
+      id = P.hand[slot];
+    if (!id) return false;
+    const d = CARDS[id];
+    if (pending.some(p => p.c === id)) return false;
+    const el = P.e / EU - ui.pendingCost;
+    if (el + 1e-9 < d.cost) {
+      toast('Not enough mana!');
+      return false;
+    }
+    if (!Sim.canDeploy(S, me, id, wx, wy)) {
+      toast(d.type === 'spell' ? 'Out of bounds' : "Can't deploy there");
+      return false;
+    }
+    const c = { p: me, c: id, x: wx, y: wy, s: seq++ };
+    local.push(c);
+    pending.push({ c: id, tick: mode === 'net' ? Math.max(S.tick, sent + 1) : S.tick });
+    ui.sel = null;
+    Sound.play('card');
+    return true;
+  }
+  // Shows an emote and sends it to the other player.
+  function emote(s) {
+    if (!S) return;
+    R.bubble(me, s);
+    Sound.play('emote');
+    if (mode === 'net' && conn) conn.send({ t: 'emo', s });
+  }
+
+  // --------- input
+  // Snaps a drop position: troops and buildings to tile centres, spells to quarter tiles.
+  function snap(def, wx, wy) {
+    if (def.type === 'spell')
+      return [
+        Math.round(Math.min(AW - 0.5, Math.max(0.5, wx)) * 4) / 4,
+        Math.round(Math.min(AH - 0.5, Math.max(0.5, wy)) * 4) / 4,
+      ];
+    return [Math.min(AW - 0.5, Math.max(0.5, Math.floor(wx) + 0.5)), Math.min(AH - 0.5, Math.max(0.5, Math.floor(wy) + 0.5))];
+  }
+  // Is the point inside this HUD rectangle?
+  function hit(r, x, y) {
+    return r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  }
+  // Is this screen point over the battlefield?
+  function inArena(x, y) {
+    if (y > R.L.panelY - 4 || y < R.L.top) return false;
+    const w = R.pick(x, y);
+    return w.x >= -0.6 && w.x <= AW + 0.6 && w.y >= -0.6 && w.y <= AH + 0.6;
+  }
+  // Moves the dragged card. Troops land a little above the finger so it doesn't hide them.
+  function updateDrag(x, y) {
+    const dg = ui.drag;
+    dg.sx = x;
+    dg.sy = y;
+    if (Math.hypot(x - dg.x0, y - dg.y0) > 9) dg.moved = true;
+    const lift = dg.def.type === 'spell' ? 0 : R.S * 1.1;
+    dg.overArena = dg.moved && inArena(x, y - lift);
+    const pw = R.pick(x, y - lift);
+    const [wx, wy] = snap(dg.def, pw.x, pw.y);
+    dg.wx = wx;
+    dg.wy = wy;
+    dg.valid = Sim.canDeploy(S, me, dg.card, wx, wy);
+  }
+  // Finger down: pause button, pick up a card, or place the card that was tapped before.
+  function down(x, y) {
+    if (!S || S.over) return;
+    if (ui.pausable && hit(R.L.pause, x, y)) {
+      if (window.UI) UI.pause();
+      return;
+    }
+    for (let i = 0; i < 4; i++) {
+      if (hit(R.L.cards[i], x, y - (ui.sel === i ? -10 : 0))) {
+        const id = S.players[me].hand[i];
+        ui.drag = { slot: i, card: id, def: CARDS[id], x0: x, y0: y, sx: x, sy: y, moved: false, overArena: false, valid: false };
+        Sound.play('click', 0.6);
+        return;
+      }
+    }
+    if (ui.sel !== null && inArena(x, y)) {
+      const id = S.players[me].hand[ui.sel],
+        d = CARDS[id];
+      const pw = R.pick(x, y);
+      const [wx, wy] = snap(d, pw.x, pw.y);
+      tryDeploy(ui.sel, wx, wy);
+    }
+  }
+  // Finger moved.
+  function move(x, y) {
+    if (ui.drag) updateDrag(x, y);
+  }
+  // Finger up: drop the dragged card, or select it if it was only tapped.
+  function up(x, y) {
+    const dg = ui.drag;
+    if (!dg) return;
+    updateDrag(x, y);
+    ui.drag = null;
+    if (dg.overArena) {
+      if (!tryDeploy(dg.slot, dg.wx, dg.wy)) ui.sel = dg.slot;
+    } else if (!dg.moved) {
+      ui.sel = ui.sel === dg.slot ? null : dg.slot;
+    }
+  }
+  // The system took the touch away.
+  function cancelDrag() {
+    ui.drag = null;
+  }
+
+  // --------- background demo battle for menus
+  // One frame of a bot-against-bot match behind the menus. Restarts itself when it ends.
+  function demoFrame(dt) {
+    if (!demo || demo.S.over || demo.S.tick > 3000) {
+      const a = STAGES[Math.floor(Math.random() * STAGES.length)],
+        b = STAGES[Math.floor(Math.random() * STAGES.length)];
+      demo = {
+        S: Sim.create({ seed: Math.floor(Math.random() * 1e9), decks: [a.deck, b.deck], names: ['A', 'B'] }),
+        a0: new AIPlayer(0, Object.assign({}, b.ai, { aggro: 6.5 })),
+        a1: new AIPlayer(1, Object.assign({}, a.ai, { aggro: 6.5 })),
+        acc: 0,
+        theme: a.theme,
+      };
+      R.clear();
+    }
+    demo.acc += dt;
+    let n = 0;
+    while (demo.acc >= DT && n < 4) {
+      const cs = [];
+      const c0 = demo.a0.tick(demo.S);
+      if (c0) {
+        c0.p = 0;
+        cs.push(c0);
+      }
+      const c1 = demo.a1.tick(demo.S);
+      if (c1) {
+        c1.p = 1;
+        cs.push(c1);
+      }
+      Sim.step(demo.S, cs);
+      const ev = demo.S.ev;
+      demo.S.ev = [];
+      R.onEvents(ev, demo.S);
+      demo.acc -= DT;
+      n++;
+    }
+    R.frame(demo.S, Math.min(1, demo.acc / DT), dt, { me: 0, theme: demo.theme, noHud: true, shake: false });
+  }
+  // Forgets the demo match.
+  function resetDemo() {
+    demo = null;
+  }
+
+  return {
+    start,
+    stop,
+    active,
+    frame,
+    down,
+    move,
+    up,
+    cancelDrag,
+    emote,
+    demoFrame,
+    resetDemo,
+    get S() {
+      return S;
+    },
+    get mode() {
+      return mode;
+    },
+    get me() {
+      return me;
+    },
+    get ui() {
+      return ui;
+    },
+    pause(v) {
+      if (mode === 'ai') paused = v;
+    },
+    get paused() {
+      return paused;
+    },
+    forfeit() {
+      if (!S || S.over) return;
+      if (mode === 'net' && conn) conn.send({ t: 'ff' });
+      finish(1 - me, 'Forfeit');
+      endTimer = 1.6;
+    },
+    ff(n) {
+      for (let i = 0; i < n && S && !S.over; i++) {
+        const cs = local.splice(0);
+        if (ai) {
+          const c = ai.tick(S);
+          if (c) {
+            c.p = 1;
+            cs.push(c);
+          }
+        }
+        if (ai2) {
+          const c = ai2.tick(S);
+          if (c) {
+            c.p = 0;
+            cs.push(c);
+          }
+        }
+        doStep(cs);
+      }
+    },
+    setAi2(prof) {
+      ai2 = prof ? new AIPlayer(0, prof) : null;
+    },
+    setAuto(prof) {
+      auto = prof ? new AIPlayer(me, prof) : null;
+    },
+    get desyncs() {
+      return desyncs;
+    },
+  };
+})();

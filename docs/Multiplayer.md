@@ -1,0 +1,30 @@
+# Multiplayer
+
+Open **Battle a friend**. Both players need the same version of the game, because each device works out the battle for
+itself. The game warns you if the versions differ.
+
+## Room code
+
+1. One player taps **Create Room** and reads out the five-letter code.
+2. The other types it in and taps **Join Room**.
+
+This works over the internet, and between the app and the browser version. A free public server (PeerJS) introduces the
+two devices; after that they talk to each other directly.
+
+## Local Wi-Fi
+
+This needs the Android app on both phones, but no internet.
+
+1. Connect both phones to the same Wi-Fi, or to one phone's hotspot.
+2. On the **Local Wi-Fi** tab, one player taps **Host LAN Game**.
+3. The other types the LAN code (or the IP address under it) and taps **Join LAN Game**.
+
+## Match rules
+
+Whoever creates the room sets the mana rate, starting mana and arena at the top of the screen. **Standard** puts them
+back to normal. Everyone plays with their own deck and the same tower and troop strength.
+
+## When the connection is slow
+
+Cards take a moment to land online, because both devices have to know about them first. The delay is set from your
+connection when the match starts. If the other side goes quiet, the battle waits, and ends after 12 seconds.

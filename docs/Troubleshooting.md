@@ -1,0 +1,37 @@
+# Troubleshooting
+
+## "Room not found, or the connection was blocked"
+
+Check the code first; the host's screen has to stay open. If it's right, one of the networks probably doesn't allow
+direct connections, which happens on some mobile networks and on school or office Wi-Fi. Try a different network, or
+[local Wi-Fi](Multiplayer.md#local-wi-fi) if you're in the same place.
+
+## The LAN game doesn't connect
+
+Guest and public Wi-Fi often stops phones from seeing each other. Turn on one phone's hotspot and connect the other to
+it.
+
+## "Version mismatch"
+
+One of you has an older version. Update both; under **Settings › Updates** you can check right away.
+
+## The battle stutters
+
+The game switches to performance mode by itself when it's too slow. You can also turn off **High quality graphics** in
+Settings. It lowers the resolution and removes outlines.
+
+## The layout looks wrong, or the screen stays empty
+
+Update **Android System WebView** and Chrome in your app store. The game is drawn by them, and very old versions are
+missing things it uses.
+
+## The update won't install
+
+Android may be asking whether Crownfall is allowed to install apps. Allow it, then tap **Update** again. If it says the
+app conflicts with another package, your copy was signed with a different key. Uninstall it (this deletes your
+progress) and install from the [download page](https://lionblaze55.github.io/crownfall/download.html).
+
+## Something else
+
+Open an issue on [GitHub](https://github.com/lionblaze55/crownfall/issues) with your phone, Android version and what
+happened.

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 420">
+<polygon fill="#8a4a62" points="0,420 0,214 175,86 350,210 525,66 700,211 875,68 1050,229 1225,115 1400,206 1400,420"/>
+<polygon fill="#000" opacity=".13" points="175,86 350,210 175,250"/>
+<polygon fill="#000" opacity=".13" points="525,66 700,211 525,250"/>
+<polygon fill="#000" opacity=".13" points="875,68 1050,229 875,250"/>
+<polygon fill="#000" opacity=".13" points="1225,115 1400,206 1225,250"/>
+<polygon fill="#5a3456" points="0,420 0,277 140,168 280,288 420,201 560,285 700,196 840,279 980,237 1120,286 1260,216 1400,272 1400,420"/>
+<polygon fill="#000" opacity=".13" points="140,168 280,288 140,310"/>
+<polygon fill="#000" opacity=".13" points="420,201 560,285 420,310"/>
+<polygon fill="#000" opacity=".13" points="700,196 840,279 700,310"/>
+<polygon fill="#000" opacity=".13" points="980,237 1120,286 980,310"/>
+<polygon fill="#000" opacity=".13" points="1260,216 1400,272 1260,310"/>
+<polygon fill="#3a2446" points="0,420 0,334 108,298 215,334 323,299 431,336 538,300 646,345 754,257 862,342 969,295 1077,331 1185,257 1292,341 1400,252 1400,420"/>
+<polygon fill="#000" opacity=".13" points="108,298 215,334 108,365"/>
+<polygon fill="#000" opacity=".13" points="323,299 431,336 323,365"/>
+<polygon fill="#000" opacity=".13" points="538,300 646,345 538,365"/>
+<polygon fill="#000" opacity=".13" points="754,257 862,342 754,365"/>
+<polygon fill="#000" opacity=".13" points="969,295 1077,331 969,365"/>
+<polygon fill="#000" opacity=".13" points="1185,257 1292,341 1185,365"/>
+<polygon fill="#1b1830" points="0,420 0,395 78,352 156,398 233,342 311,394 389,341 467,392 544,365 622,397 700,370 778,399 856,374 933,397 1011,354 1089,400 1167,352 1244,397 1322,365 1400,393 1400,420"/>
+<polygon fill="#000" opacity=".13" points="78,352 156,398 78,420"/>
+<polygon fill="#000" opacity=".13" points="233,342 311,394 233,420"/>
+<polygon fill="#000" opacity=".13" points="389,341 467,392 389,420"/>
+<polygon fill="#000" opacity=".13" points="544,365 622,397 544,420"/>
+<polygon fill="#000" opacity=".13" points="700,370 778,399 700,420"/>
+<polygon fill="#000" opacity=".13" points="856,374 933,397 856,420"/>
+<polygon fill="#000" opacity=".13" points="1011,354 1089,400 1011,420"/>
+<polygon fill="#000" opacity=".13" points="1167,352 1244,397 1167,420"/>
+<polygon fill="#000" opacity=".13" points="1322,365 1400,393 1322,420"/>
+</svg>

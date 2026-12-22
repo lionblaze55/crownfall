@@ -1,0 +1,16 @@
+{
+  "name": "crownfall",
+  "private": true,
+  "description": "Tests and formatting. The game itself has no dependencies; build it with python3 build.py.",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "node test/rules.js && python3 build.py && node test/browser.js",
+    "balance": "node test/balance.js",
+    "format": "prettier --write src/*.js test/*.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0",
+    "prettier": "^3.4.0"
+  }
+}

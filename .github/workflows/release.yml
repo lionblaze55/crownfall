@@ -1,0 +1,106 @@
+# Publishes a release whenever VERSION in src/data.js changes on main.
+# Bump the version, add its section to CHANGELOG.md, push; this does the rest:
+# builds and signs the APK, tags v<version>, creates the GitHub release with the changelog
+# section as notes, then rebuilds the website. See docs/Releasing.md.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/data.js"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(sed -n "s/^const VERSION = '\(.*\)';/\1/p" src/data.js)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already released; nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check signing secrets
+        id: secrets
+        if: steps.version.outputs.exists != 'true'
+        env:
+          KEYSTORE: ${{ secrets.CROWNFALL_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            # No signing key in the repo secrets: releases are published from signed builds pushed
+            # to the apk-drop branch instead (publish-apk.yml). Nothing to do here.
+            echo "::notice::No release signing secrets; releases come from the apk-drop branch. See docs/Releasing.md."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/crownfall.keystore"
+
+      - uses: actions/setup-java@v4
+        if: steps.version.outputs.exists != 'true' && steps.secrets.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.version.outputs.exists != 'true' && steps.secrets.outputs.skip != 'true'
+
+      - name: Build signed APK
+        if: steps.version.outputs.exists != 'true' && steps.secrets.outputs.skip != 'true'
+        env:
+          CROWNFALL_KEYSTORE: ${{ runner.temp }}/crownfall.keystore
+          CROWNFALL_KEYSTORE_PASSWORD: ${{ secrets.CROWNFALL_KEYSTORE_PASSWORD }}
+          CROWNFALL_KEY_ALIAS: ${{ secrets.CROWNFALL_KEY_ALIAS }}
+          CROWNFALL_KEY_PASSWORD: ${{ secrets.CROWNFALL_KEY_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          v=${{ steps.version.outputs.version }}
+          cp app/build/outputs/apk/release/app-release.apk "Crownfall-$v.apk"
+          sha256sum "Crownfall-$v.apk" > "Crownfall-$v.apk.sha256"
+          python3 build.py && cp dist/index.html "Crownfall-$v.html"
+          rm -f "$RUNNER_TEMP/crownfall.keystore"
+
+      - name: Release notes
+        if: steps.version.outputs.exists != 'true' && steps.secrets.outputs.skip != 'true'
+        run: |
+          v=${{ steps.version.outputs.version }}
+          awk -v v="$v" '$0 == "## " v { f = 1; next } /^## / && f { exit } f' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "See CHANGELOG.md." > notes.md; fi
+          {
+            echo
+            echo "**Install:** download \`Crownfall-$v.apk\` on your phone and open it. Updates install over earlier versions and keep your progress. \`Crownfall-$v.html\` is the same game for a browser."
+            echo
+            echo "SHA-256: \`$(cut -d' ' -f1 "Crownfall-$v.apk.sha256")\`"
+          } >> notes.md
+          cat notes.md
+
+      - name: Publish release
+        if: steps.version.outputs.exists != 'true' && steps.secrets.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ steps.version.outputs.version }}
+          gh release create "v$v" "Crownfall-$v.apk" "Crownfall-$v.apk.sha256" "Crownfall-$v.html" \
+            --title "Crownfall $v" --notes-file notes.md --target "$GITHUB_SHA"
+
+      - name: Update the website
+        if: steps.version.outputs.exists != 'true' && steps.secrets.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
