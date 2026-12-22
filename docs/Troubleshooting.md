@@ -1,9 +1,13 @@
 # Troubleshooting
 
-## "Room not found, or the connection was blocked"
+## "Room didn't answer"
 
-Check the code first; the host's screen has to stay open. If it's right, one of the networks probably doesn't allow
-direct connections, which happens on some mobile networks and on school or office Wi-Fi. Try a different network, or
+Check the code, and that your friend still has the room open. Rooms close when the game is closed.
+
+## "Your networks won't connect to each other"
+
+The two devices found each other but couldn't open a connection, not even through a relay server. This happens on some
+mobile networks and on school or office Wi-Fi. Try again once, then try a different network, or use
 [local Wi-Fi](Multiplayer.md#local-wi-fi) if you're in the same place.
 
 ## The LAN game doesn't connect

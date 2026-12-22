@@ -10,6 +10,7 @@
     "format": "prettier --write src/*.js test/*.js"
   },
   "devDependencies": {
+    "node-turn": "^0.0.6",
     "playwright": "^1.49.0",
     "prettier": "^3.4.0"
   }
