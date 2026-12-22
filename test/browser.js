@@ -161,6 +161,18 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     await context.close();
   });
 
+  await part('volume', async () => {
+    const volume = async set => {
+      const p = await open('volume', { save: set && { v: 1, set } });
+      const vol = await p.evaluate(() => Save.d.set.vol);
+      await p.context().close();
+      return vol;
+    };
+    check((await volume()) === 30, 'volume: new players start at 30');
+    check((await volume({ vol: 80 })) === 30, 'volume: the old default is lowered');
+    check((await volume({ vol: 65 })) === 65, 'volume: a chosen volume is kept');
+  });
+
   await part('updates', async () => {
     // Stands in for UpdateBridge.kt
     const setup = () => {
