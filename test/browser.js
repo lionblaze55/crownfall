@@ -1,0 +1,217 @@
+// Plays the built game in a real browser: menus, campaign, story, every arena, sounds, both kinds of
+// multiplayer and the update popup. Build first (python3 build.py), then: node test/browser.js
+// Needs Playwright (npm install && npx playwright install chromium). Screenshots go to test/out/.
+const fs = require('fs'),
+  http = require('http'),
+  path = require('path');
+const { spawn } = require('child_process');
+const { chromium } = require('playwright');
+const { ROOT, check, done } = require('./lib.js');
+
+const OUT = path.join(__dirname, 'out');
+const PORT = 8790,
+  SIGNAL = 9000;
+const url = query => `http://127.0.0.1:${PORT}/${query || ''}`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Waits for something to become true in the page.
+const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, { timeout });
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const page0 = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'));
+  const server = http.createServer((q, r) => r.end(page0)).listen(PORT, '127.0.0.1');
+  const signaling = spawn(process.execPath, [path.join(__dirname, 'signaling.js')], { stdio: 'ignore' });
+  // software WebGL, sound without a tap, and real local addresses for WebRTC
+  const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'];
+  const browser = await chromium.launch({ args: [...args, '--disable-features=WebRtcHideLocalIpsWithMdns'] });
+  const errors = [];
+
+  // Opens the game in its own profile (or a shared one, so two pages can talk). save: progress to start with.
+  async function open(name, { query, save, setup, context } = {}) {
+    const ctx = context || (await browser.newContext({ viewport: { width: 412, height: 860 } }));
+    const p = await ctx.newPage();
+    p.on('pageerror', e => errors.push(`${name}: ${e.message}`));
+    if (setup) await p.addInitScript(setup);
+    if (save) await p.addInitScript(s => localStorage.setItem('crownfall.save', s), JSON.stringify(save));
+    await p.goto(url(query));
+    await until(p, () => window.UI && document.querySelector('#scr-title.on'));
+    return p;
+  }
+  const part = async (name, fn) => {
+    try {
+      await fn();
+    } catch (e) {
+      check(false, `${name}: ${e.message.split('\n')[0]}`);
+    }
+  };
+  const AUTO = { think: 0.5, react: 0.4, err: 0.05, aggro: 6, jitter: 0.3, smart: 0.9 };
+
+  await part('campaign', async () => {
+    const p = await open('campaign', { save: { beaten: 29, name: 'Rowan' } });
+    await p.click('#bCampaign');
+    check((await p.locator('.mnode').count()) === 30, 'campaign map shows 30 stages');
+    await p.locator('.stage').nth(1).click();
+    await p.click('#mGo');
+    await until(p, () => document.querySelector('#story.on'));
+    await p.click('#stSkip');
+    await until(p, () => Battle.active());
+    await p.evaluate(() => Battle.forfeit());
+    await until(p, () => document.querySelector('#story.on, #end.on'));
+    check(true, 'a stage plays from story to results');
+    await p.context().close();
+  });
+
+  await part('arenas', async () => {
+    const p = await open('arenas');
+    const themes = await p.evaluate(() => Object.keys(THEMES));
+    for (const theme of themes) {
+      await p.evaluate(theme => {
+        UI.show(null);
+        const decks = [Save.d.deck, STAGES[5].deck];
+        Battle.start({ mode: 'ai', me: 0, seed: 7, decks, names: ['You', 'Bot'], aiProf: STAGES[5].ai, theme, oppSub: theme });
+        for (let i = 0; i < 300; i++) Battle.frame(1 / 30);
+      }, theme);
+      await p.screenshot({ path: path.join(OUT, `arena-${theme}.png`) });
+    }
+    check(true, `all ${themes.length} arenas draw`);
+    await p.context().close();
+  });
+
+  await part('2D fallback', async () => {
+    const p = await open('2D fallback', { query: '?r2d=1' });
+    await p.click('#bSkirm');
+    await until(p, () => Battle.active() && Battle.S.tick > 20);
+    check(!(await p.evaluate(() => R.mode3d)), 'the 2D fallback runs a battle');
+    await p.context().close();
+  });
+
+  await part('sound', async () => {
+    const p = await open('sound');
+    const bad = await p.evaluate(() =>
+      Object.keys(Sound._R).filter(name => {
+        const samples = Sound._R[name]();
+        return samples.some(v => !isFinite(v)) || Math.max(...samples.map(Math.abs)) < 0.05;
+      }),
+    );
+    check(!bad.length, 'every sound renders ' + bad.join(', '));
+    await p.context().close();
+  });
+
+  // Two players, already connected: let bots play both sides for a while and compare the games.
+  async function compare(name, a, b) {
+    for (const p of [a, b]) await until(p, () => Battle.active());
+    for (const p of [a, b]) await p.evaluate(prof => Battle.setAuto(prof), AUTO);
+    for (const p of [a, b]) await until(p, () => Battle.S.tick > 400, null, 60000);
+    const states = await Promise.all([a, b].map(p => p.evaluate(() => [Battle.desyncs, Battle.S.players[0].spent])));
+    check(
+      states.every(s => s[0] === 0 && s[1] > 0),
+      `${name}: both games agree after 20 seconds`,
+    );
+  }
+
+  await part('room codes', async () => {
+    const query = `?sig=127.0.0.1:${SIGNAL}`;
+    const a = await open('host', { query }),
+      b = await open('guest', { query });
+    await a.click('#bFriend');
+    await a.click('#bHost');
+    const code = (await a.textContent('.code')).trim();
+    await sleep(500);
+    await b.click('#bFriend');
+    await b.fill('#joinCode', code);
+    await b.click('#bJoin');
+    await compare('room code', a, b);
+    await a.context().close();
+    await b.context().close();
+  });
+
+  await part('LAN', async () => {
+    // Stands in for LanBridge.kt: two tabs pass the text along, cut into awkward pieces like TCP does.
+    const setup = () => {
+      const channel = new BroadcastChannel('lan'),
+        inbox = [];
+      let role = null;
+      channel.onmessage = ({ data }) => {
+        if (data.join && role === 'host') inbox.push('\u0001');
+        else if (data.from && role && data.from !== role)
+          for (let i = 0; i < data.text.length; i += 50) inbox.push(data.text.slice(i, i + 50));
+      };
+      window.AndroidLan = {
+        ips: () => '192.168.1.37',
+        host: () => ((role = 'host'), 'ok'),
+        join: ip => (ip === '192.168.1.37' ? ((role = 'guest'), channel.postMessage({ join: 1 }), 'ok') : 'err'),
+        poll: () => inbox.shift() || '',
+        send: text => channel.postMessage({ from: role, text }),
+        close() {},
+        quit() {},
+      };
+    };
+    const context = await browser.newContext({ viewport: { width: 412, height: 860 } });
+    const a = await open('LAN host', { setup, context }),
+      b = await open('LAN guest', { setup, context });
+    for (const p of [a, b]) {
+      await p.click('#bFriend');
+      await p.click('#tabLan');
+    }
+    await a.click('#bLanHost');
+    await b.fill('#lanCode', (await a.textContent('.code')).trim());
+    await b.click('#bLanJoin');
+    await compare('LAN', a, b);
+    await context.close();
+  });
+
+  await part('updates', async () => {
+    // Stands in for UpdateBridge.kt
+    const setup = () => {
+      window.calls = [];
+      window.AndroidUpdate = { check: manual => calls.push('check ' + manual), install: () => calls.push('install') };
+    };
+    const p = await open('updates', { setup });
+    const calls = () => p.evaluate(() => window.calls.join(', '));
+    const release = { version: '9.0.0', notes: '• <b>Bold</b> new things\n• Fixes', size: 300000 };
+    check((await calls()) === 'check false', 'updates: checks when the game opens');
+    await p.evaluate(r => Updates.onChecked(r, false), release);
+    check((await p.textContent('.notes')).includes('<b>Bold</b>'), 'updates: popup shows the notes as plain text');
+    await p.screenshot({ path: path.join(OUT, 'update.png') });
+    await p.click('#uGo');
+    await p.evaluate(() => Updates.onProgress(40));
+    check((await p.textContent('#uStatus')).includes('40%'), 'updates: shows download progress');
+    check((await calls()).endsWith('install'), 'updates: Update starts the install');
+    await p.evaluate(() => Updates.onInstallFailed());
+    check(await p.isEnabled('#uGo'), 'updates: a failed download can be retried');
+    await p.click('#uNever');
+    await p.evaluate(() => localStorage.removeItem('crownfall.updateCheck'));
+    await p.reload();
+    await until(p, () => window.UI && document.querySelector('#scr-title.on'));
+    check((await calls()) === '', "updates: Don't show again stops the checks");
+    await p.click('#bSettings');
+    await p.screenshot({ path: path.join(OUT, 'settings.png'), fullPage: true });
+    await p.click('#bUpd');
+    check((await calls()) === 'check true', 'updates: Check now still works');
+    await p.click('#tUpd');
+    check(await p.evaluate(() => Updates.autoOn()), 'updates: Settings turns the checks back on');
+    // a release found during a battle waits until it's over
+    await p.click('#scr-settings [data-back]');
+    await p.click('#bSkirm');
+    await until(p, () => Battle.active());
+    await p.evaluate(r => Updates.onChecked(r, false), release);
+    check(!(await p.isVisible('#uGo')), 'updates: no popup during a battle');
+    await p.evaluate(() => UI.show('title'));
+    check(await p.isVisible('#uGo'), 'updates: popup appears back on the title screen');
+    await p.context().close();
+  });
+
+  await part('browser version', async () => {
+    const p = await open('browser version');
+    await p.click('#bSettings');
+    check(!(await p.isVisible('#updRows')), 'no update settings in the browser');
+    await p.context().close();
+  });
+
+  check(!errors.length, 'no errors in the page ' + errors.slice(0, 5).join(' | '));
+  await browser.close();
+  server.close();
+  signaling.kill();
+  done();
+})();
