@@ -4,7 +4,7 @@
 const fs = require('fs'),
   http = require('http'),
   path = require('path');
-const { spawn } = require('child_process');
+const { PeerServer } = require('peer');
 const { chromium } = require('playwright');
 const { ROOT, check, done } = require('./lib.js');
 
@@ -21,7 +21,7 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
   fs.mkdirSync(OUT, { recursive: true });
   const page0 = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'));
   const server = http.createServer((q, r) => r.end(page0)).listen(PORT, '127.0.0.1');
-  const signaling = spawn(process.execPath, [path.join(__dirname, 'signaling.js')], { stdio: 'ignore' });
+  const signaling = PeerServer({ port: SIGNAL, host: '127.0.0.1', path: '/' }); // the server room codes use, run locally
   // software WebGL, sound without a tap, and real local addresses for WebRTC
   const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'];
   const browser = await chromium.launch({ args: [...args, '--disable-features=WebRtcHideLocalIpsWithMdns'] });
@@ -277,6 +277,6 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
   check(!errors.length, 'no errors in the page ' + errors.slice(0, 5).join(' | '));
   await browser.close();
   server.close();
-  signaling.kill();
+  // done() below ends the PeerJS server too
   done();
 })();

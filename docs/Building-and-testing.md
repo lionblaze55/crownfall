@@ -16,7 +16,8 @@ A few things in the address help while working on it:
 |---|---|
 | `?r2d=1` | Uses the 2D fallback instead of WebGL |
 | `?local=host` and `?local=join` | Two tabs of the same browser play each other |
-| `?sig=127.0.0.1:9000` | Uses your own matchmaking server (`node test/signaling.js`) for room codes |
+| `?debug=1` | Shows each step of a room code connection on screen |
+| `?sig=127.0.0.1:9000` | Uses your own matchmaking server (`npx peerjs --port 9000`) for room codes |
 
 ## The Android app
 

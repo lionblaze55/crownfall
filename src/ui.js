@@ -1672,6 +1672,16 @@ const UI = (() => {
       Net.cfg.port = +p || 9000;
       Net.cfg.secure = false;
     }
+    if (q.get('debug')) {
+      const box = document.createElement('pre');
+      box.id = 'debug';
+      document.body.appendChild(box);
+      const start = Date.now();
+      Net.setLog(text => {
+        box.textContent += ((Date.now() - start) / 1000).toFixed(1) + ' ' + text + '\n';
+        box.scrollTop = box.scrollHeight;
+      });
+    }
     if (q.get('local')) {
       const isHost = q.get('local') === 'host';
       if (q.get('name')) Save.d.name = q.get('name');
