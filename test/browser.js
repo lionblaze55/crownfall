@@ -179,6 +179,23 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     turn.stop();
   });
 
+  await part('invite', async () => {
+    const query = `?sig=127.0.0.1:${SIGNAL}`;
+    const a = await open('inviting host', { query });
+    await a.click('#bFriend');
+    await a.click('#bHost');
+    const link = await a.textContent('#invite');
+    check(/\?join=[A-Z0-9]{5}$/.test(link), 'invite: the room shows a link');
+    await sleep(500);
+    const ctx = await browser.newContext({ viewport: { width: 412, height: 860 } });
+    const b = await ctx.newPage();
+    b.on('pageerror', e => errors.push('invited: ' + e.message));
+    await b.goto(link + '&' + query.slice(1));
+    await compare('invite', a, b);
+    await a.context().close();
+    await ctx.close();
+  });
+
   await part('LAN', async () => {
     // Stands in for LanBridge.kt: two tabs pass the text along, cut into awkward pieces like TCP does.
     const setup = () => {

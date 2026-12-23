@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Invite links.** Creating a room gives you a link to send. It opens the game in a browser and joins your room.
 - **Room codes connect more often.** When two networks won't connect directly, the game now tries a relay server.
 - Creating a room no longer gets stuck on "Opponent found! Connecting…". If an attempt fails, the room stays open and your
   friend can try again.

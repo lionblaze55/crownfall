@@ -1,9 +1,10 @@
 /*
  * The app's only screen: a full-screen WebView showing the game (assets/index.html, built from src/).
  *
- * The page talks to Android through two objects it finds on `window`:
+ * The page talks to Android through three objects it finds on `window`:
  *   AndroidLan     sockets for games on the same Wi-Fi (LanBridge.kt)
  *   AndroidUpdate  the updater (UpdateBridge.kt)
+ *   AndroidShare   the share sheet for invites (ShareBridge.kt)
  */
 package com.crownfall.game
 
@@ -41,6 +42,7 @@ class MainActivity : Activity() {
         view.webChromeClient = WebChromeClient()
         view.webViewClient = GameClient()
         view.addJavascriptInterface(lan, "AndroidLan")
+        view.addJavascriptInterface(ShareBridge(this), "AndroidShare")
         view.addJavascriptInterface(UpdateBridge(applicationContext, view), "AndroidUpdate")
         view.loadUrl("file:///android_asset/index.html")
         setContentView(view)
