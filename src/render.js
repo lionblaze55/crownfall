@@ -56,17 +56,26 @@ const R = (() => {
   // Fits the canvases to the screen. Performance mode renders at three quarters of the resolution.
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1) * (quality === 1 ? 0.75 : 1);
-    const r = cv.getBoundingClientRect();
-    W = Math.max(320, r.width);
-    H = Math.max(480, r.height);
+    W = Math.max(200, cv.clientWidth);
+    H = Math.max(200, cv.clientHeight);
+    ratio = window.devicePixelRatio;
     cv.width = Math.round(W * dpr);
     cv.height = Math.round(H * dpr);
     if (mode3d) G3.resize(W, H, Math.min(quality === 2 ? 1.6 : 1.0, window.devicePixelRatio || 1));
     layout();
   }
+  // Some desktop browsers skip the resize event (snapping a window, moving it to another monitor), so each
+  // frame checks that the canvas still matches the window.
+  let ratio = 0;
+  function checkSize() {
+    if (cv.clientWidth < 1 || cv.clientHeight < 1) return;
+    if (W === Math.max(200, cv.clientWidth) && H === Math.max(200, cv.clientHeight) && ratio === window.devicePixelRatio) return;
+    resize();
+    window.dispatchEvent(new Event('resize')); // the buttons over the battle move too
+  }
   // Works out where the arena, top bar, hand and buttons go.
   function layout() {
-    const panelH = Math.round(Math.min(H * 0.205, W * 0.42, 190));
+    const panelH = Math.round(Math.min(H * 0.205, W * 0.42, 240));
     const topH = Math.round(Math.min(48, H * 0.06));
     const avH = H - panelH - topH - 6;
     S = Math.min(W / AW, avH / AH);
@@ -80,7 +89,7 @@ const R = (() => {
     L.panelH = panelH;
     L.arena = { x: ox, y: oy, w: aw, h: ah };
     // cards
-    const pw = Math.min(W, 520),
+    const pw = Math.min(W, Math.max(520, panelH * 3.2)),
       px0 = (W - pw) / 2;
     const elixH = Math.max(12, Math.round(panelH * 0.15));
     const gap = Math.max(5, Math.round(pw * 0.018));
@@ -100,10 +109,14 @@ const R = (() => {
       L.cards.push({ x, y: L.panelY + 8, w: cardW, h: cardH });
       x += cardW + gap;
     }
+    // mana bar: the full width on a phone, as wide as the hand on a desktop
+    const hand = nextW + (cardW + gap) * 4,
+      barW = W > hand * 1.4 ? hand + 24 : W,
+      bx = (W - barW) / 2;
     const gemR = elixH * 0.95,
-      ex = Math.round(10 + gemR * 2 + 6),
+      ex = Math.round(bx + 10 + gemR * 2 + 6),
       sk = elixH * 0.3;
-    L.elix = { x: ex, y: H - elixH - 8, w: W - ex - 10 - sk, h: elixH, gx: 10 + gemR, gr: gemR };
+    L.elix = { x: ex, y: H - elixH - 8, w: bx + barW - ex - 10 - sk, h: elixH, gx: bx + 10 + gemR, gr: gemR };
     L.pause = { x: 6, y: 6, w: topH - 12, h: topH - 12 };
     ground = null;
     camKey = '';
@@ -1011,6 +1024,7 @@ const R = (() => {
 
   // ---------- main battle frame
   function frame(G, alpha, dt, ui) {
+    checkSize();
     if (mode3d) return frame3d(G, alpha, dt, ui);
     time += dt;
     me = ui.me;
@@ -1198,8 +1212,14 @@ const R = (() => {
   // visual state
   function updVis(e, G, a, dt) {
     let v = vis.get(e.id);
-    const ix = e.px + (e.x - e.px) * a,
+    let ix = e.px + (e.x - e.px) * a,
       iy = e.py + (e.y - e.py) * a;
+    // ease towards the simulated spot, so small shoves and turns in a crowd don't show as twitches
+    if (v && e.k === 'troop' && Math.abs(ix - v.lx) + Math.abs(iy - v.ly) < 1.5) {
+      const k = 1 - Math.exp(-dt * 20);
+      ix = v.lx + (ix - v.lx) * k;
+      iy = v.ly + (iy - v.ly) * k;
+    }
     if (!v) {
       v = {
         w: Math.random() * 6,
@@ -2203,13 +2223,13 @@ const R = (() => {
       c.textAlign = 'right';
       c.fillText(ui.netInfo, W - 8, L.top + 14);
     }
-    // crown tally: slim vertical pill on the right edge, split by the river line
+    // crown tally: slim vertical pill at the right edge (beside the arena in a wide window), split by the river line
     const rv = PJ(AW, 16),
       SS = mode3d ? Math.abs(rv[0] - PJ(0, 16)[0]) / AW : S;
     const cs = Math.max(8, Math.min(13, Math.round(W * 0.024))),
       cgap = cs * 2.05,
       pw = cs * 2.9,
-      px = W - pw - 4,
+      px = Math.min(W - pw - 4, Math.max(rv[0], PJ(0, 16)[0]) + SS * 3),
       ry = rv[1];
     const crownAt = (row, i) => [px + pw / 2, row ? ry + cs * 1.6 + i * cgap : ry - cs * 1.6 - i * cgap];
     c.fillStyle = 'rgba(27,24,48,0.72)';
@@ -2895,7 +2915,8 @@ const R = (() => {
     const inArena = (x, z) => x >= -0.45 && x <= 18.45 && z >= -0.45 && z <= 32.45;
     const vy = (x, z) => (inArena(x, z) ? -0.05 : hgt(x, z));
     for (let z = -72; z < 104; z += step)
-      for (let x = -44; x < 62; x += step) {
+      for (let x = -84; x < 102; x += step) {
+        const outer = x < -44 || x >= 62; // only seen in very wide windows
         if (inArena(x, z) && inArena(x + step, z + step)) continue;
         const jx = (xx, zz) => (inArena(xx, zz) || Math.abs(zz - 16) < 1.6 ? 0 : (vnoise(xx * 1.3, zz * 1.3) - 0.5) * 0.9);
         const P0 = [x + jx(x, z), 0, z],
@@ -2929,7 +2950,7 @@ const R = (() => {
           else if (hh > 5) c = md.hills[2];
           else c = pn2 > 0.78 && hh < 3 ? md.dirt || Art.shade(T.path, -0.12) : md.hills[pn > 0.5 ? 0 : 1];
           const cc = rgb(c),
-            j = 0.94 + rnd() * 0.1;
+            j = 0.94 + (outer ? pn2 : rnd()) * 0.1;
           for (const p of tri) {
             pos.push(p[0], p[1], p[2]);
             col.push(cc[0] * j, cc[1] * j, cc[2] * j);
