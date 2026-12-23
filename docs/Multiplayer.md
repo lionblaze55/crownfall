@@ -5,8 +5,10 @@ itself. The game warns you if the versions differ.
 
 ## Room code
 
-1. One player taps **Create Room** and reads out the five-letter code.
-2. The other types it in and taps **Join Room**.
+1. One player taps **Create Room**, then **Send invite link**.
+2. The other opens the link. The game starts in their browser and joins the room, with nothing to install.
+
+You can also read out the five-letter code. The other player types it in and taps **Join Room**.
 
 This works over the internet, and between the app and the browser version. A free public server (PeerJS) introduces the
 two devices; after that they talk to each other directly. If their networks don't allow that, the messages go through a

@@ -1190,12 +1190,44 @@ const UI = (() => {
         failModal(err.message || String(err));
       });
   }
+  // Web address that opens the game in a browser and joins this room.
+  function inviteUrl(code) {
+    const web = /^https?:$/.test(location.protocol)
+      ? location.origin + location.pathname
+      : 'https://lionblaze55.github.io/crownfall/play/';
+    return web + '?join=' + code;
+  }
+  // Offers the invite link through the phone's share sheet, or copies it where there isn't one.
+  async function shareInvite(code) {
+    const url = inviteUrl(code),
+      text = 'Play Crownfall with me: ' + url;
+    if (window.AndroidShare) return window.AndroidShare.share(text);
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try {
+        return await navigator.share({ title: 'Crownfall', text: 'Play Crownfall with me', url });
+      } catch (e) {
+        if (e.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Link copied');
+    } catch (e) {
+      // no clipboard access: select the link so it can be copied by hand
+      getSelection().selectAllChildren($('invite'));
+    }
+  }
   // Create Room button.
   function hostOnline() {
     let st = null;
     const job = Net.hostOnline(s => st && st(s));
     job.isHost = true;
-    runJob(job, 'Your room', `<div class="hint">Room code</div><div class="code ol">${job.code}</div>`, 'Opening room…');
+    const invite = `<button class="btn blue small" id="bInvite">Send invite link</button><div class="hint" id="invite">${esc(inviteUrl(job.code))}</div>`;
+    runJob(job, 'Your room', `<div class="hint">Room code</div><div class="code ol">${job.code}</div>${invite}`, 'Opening room…');
+    $('bInvite').onclick = () => {
+      Sound.play('click');
+      shareInvite(job.code);
+    };
     st = job.status;
   }
   // Join Room button.
@@ -1690,7 +1722,13 @@ const UI = (() => {
       runJob(job, 'Local link', '', 'Waiting for the other tab…');
     }
     show('title');
-    Updates.autoCheck();
+    // opened from an invite link: join that room right away
+    if (q.get('join')) {
+      history.replaceState(null, '', location.pathname); // so reloading doesn't join again
+      show('friend');
+      $('joinCode').value = Net.cleanCode(q.get('join')).slice(0, 5);
+      joinOnline();
+    } else Updates.autoCheck();
     let last = performance.now();
     const perf = { n: 0, t: 0 };
     const loop = t => {

@@ -25,6 +25,7 @@ app/                the Android app
   LanBridge.kt      sockets for local Wi-Fi games
   AppUpdater.kt     finds, downloads and installs releases
   UpdateBridge.kt   connects the updater to the page
+  ShareBridge.kt    share sheet for invite links
 docs/               this wiki
 site/               the website
 test/, tools/       tests, balance numbers, release script
@@ -52,7 +53,7 @@ the guest continues from that.
 
 ## Between the page and Android
 
-The page finds two objects on `window` when it runs in the app: `AndroidLan` and `AndroidUpdate`. In a browser they're
+The page finds three objects on `window` when it runs in the app: `AndroidLan`, `AndroidUpdate` and `AndroidShare`. In a browser they're
 missing, and the game hides what needs them.
 
 ## Saves
