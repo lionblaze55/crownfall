@@ -1202,7 +1202,7 @@ const G3 = (() => {
       [-0.5, 0, fz],
       [18.5, 0, fz],
       [9, 0, flip ? -0.5 : 32.5],
-      [9, 3.9, flip ? 29 : 3],
+      [9, 5.6, flip ? 30 : 2], // top of the far king tower
     ];
     const wN = (rect.w / W) * 2,
       hN = (rect.h / H) * 2;

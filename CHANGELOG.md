@@ -1,12 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.8.1
 
 - **Invite links.** Creating a room gives you a link to send. It opens the game in a browser and joins your room.
 - **Room codes connect more often.** When two networks won't connect directly, the game now tries a relay server.
 - Creating a room no longer gets stuck on "Opponent found! Connecting…". If an attempt fails, the room stays open and your
   friend can try again.
 - Clearer messages when joining a room doesn't work.
+- **Smoother online battles.** Troops no longer freeze and jump when the connection is uneven, and they turn and squeeze
+  past each other more smoothly everywhere.
+- **Better in a desktop window.** The cards are bigger, the mana bar stays with them, the far castle isn't cut off, and the
+  menu fits short windows.
 - The default volume is much lower. If you've changed the volume yourself, it stays where you put it.
 
 ## 1.8.0

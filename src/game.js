@@ -6,7 +6,10 @@
 // nobody simulates a tick until both sides' commands for it have arrived. Every 40 ticks the phones compare
 // a hash of the state; if they ever differ, the host sends its whole state and the guest continues from it.
 //
-// Messages: f = commands for tick n, h = state hash, s = full state, emo = emote, ff = forfeit,
+// To keep troops moving smoothly, each phone also reports how many ticks of commands it has in hand. The one
+// that's ahead runs up to 5% slower until they line up, and D grows while the other side is running short.
+//
+// Messages: f = commands for tick n (sometimes with q, the report above), h = state hash, s = full state, emo = emote, ff = forfeit,
 // bye = left, ping/pong = round-trip time.
 const Battle = (() => {
   let S = null, // the simulation state
@@ -26,7 +29,8 @@ const Battle = (() => {
     seq = 0,
     pending = []; // cards played but not on the field yet, drawn as ghosts
   // lockstep
-  let D = 3, // how many ticks ahead commands are sent
+  let D = 3, // how many ticks ahead commands are sent; follows the connection
+    D0 = 3, // D at the start: no commands exist for ticks before this
     sent = -1, // last tick we sent commands for
     inp = [new Map(), new Map()], // tick -> commands, per player
     hashes = new Map(),
@@ -35,6 +39,13 @@ const Battle = (() => {
     desyncs = 0,
     lastRecv = 0,
     rtt = 0; // round-trip time in ms
+  let got = -1, // last tick the other side's commands arrived for
+    spare = 0, // how many ticks of their commands we have in hand, averaged
+    low = [9, 9], // the least we had in hand, in this second and the one before
+    lowT = 0,
+    pace = 1, // clock speed that brings the two phones in line
+    dT = 0, // time since D last changed
+    easy = 0; // reports in a row with plenty in hand
   // What the renderer needs besides the simulation: selection, drag, messages.
   const ui = {
     me: 0,
@@ -107,7 +118,12 @@ const Battle = (() => {
     onEnd = o.onEnd || null;
     if (mode === 'net') {
       conn = o.conn;
-      D = o.delay || 3;
+      D = D0 = o.delay || 3;
+      got = D - 1;
+      spare = D;
+      low = [9, 9];
+      lowT = dT = easy = 0;
+      pace = 1;
       sent = D - 1;
       inp = [new Map(), new Map()];
       hashes.clear();
@@ -155,6 +171,8 @@ const Battle = (() => {
           m.n,
           (m.c || []).map(c => ({ p: 1 - me, c: c.c, x: c.x, y: c.y, s: c.s })),
         );
+        got = Math.max(got, m.n);
+        if (Array.isArray(m.q) && m.q.length === 3 && m.q.every(Number.isFinite)) adjust(m.q);
         break;
       case 'h':
         rHashes.set(m.n, m.h);
@@ -181,6 +199,32 @@ const Battle = (() => {
         break;
       default:
         if (opts && opts.onNetIdle) opts.onNetIdle(m);
+    }
+  }
+  // Uses the other phone's report: the least and the average number of ticks it had in hand, and its D.
+  function adjust([theirLow, theirSpare, theirD]) {
+    // both sides see the same network delay, so what's left of the difference is how far we're ahead
+    const ahead = (theirSpare - spare - (D - theirD)) / 2;
+    pace = 1 - Math.max(-0.05, Math.min(0.05, ahead * 0.04));
+    easy = theirLow > 2.5 ? easy + 1 : 0;
+    if (theirLow < 0.6 && D < 12 && dT > 1) {
+      D++;
+      dT = 0;
+    } else if (easy > 40 && D > 3) {
+      D--;
+      easy = 0;
+    }
+  }
+  // Keeps track of how many ticks of commands we have in hand.
+  function measure(dt) {
+    const n = got + 1 - S.tick - acc / DT;
+    spare += (n - spare) * Math.min(1, dt * 2);
+    low[0] = Math.min(low[0], n);
+    lowT += dt;
+    dT += dt;
+    if (lowT > 1) {
+      low = [n, low[0]];
+      lowT = 0;
     }
   }
   // Compares both phones' hashes for tick n once both are in. On a mismatch the host sends its state.
@@ -219,7 +263,7 @@ const Battle = (() => {
       if (ui.toast.t <= 0) ui.toast = null;
     }
     if (!paused && !S.over) {
-      acc += dt;
+      acc += mode === 'net' ? dt * pace : dt;
       let steps = 0;
       if (mode === 'net') {
         const maxSteps = 6;
@@ -234,9 +278,11 @@ const Battle = (() => {
             sent++;
             const cs = local.splice(0);
             inp[me].set(sent, cs);
-            conn.send({ t: 'f', n: sent, c: cs.map(c => ({ c: c.c, x: c.x, y: c.y, s: c.s })) });
+            const m = { t: 'f', n: sent, c: cs.map(c => ({ c: c.c, x: c.x, y: c.y, s: c.s })) };
+            if (sent % 5 === 0) m.q = [Math.min(...low), spare, D].map(v => Math.round(v * 100) / 100);
+            conn.send(m);
           }
-          if (T >= D && !inp[1 - me].has(T)) {
+          if (T >= D0 && !inp[1 - me].has(T)) {
             stalled = true;
             break;
           }
@@ -254,11 +300,12 @@ const Battle = (() => {
           steps++;
           if (S.over) break;
         }
-        // catch up a little faster when behind, otherwise cap accumulator
+        // waiting: hold the clock too, so play goes on from here instead of jumping ahead
         if (stalled) {
           stallT += dt;
-          acc = Math.min(acc, DT * 3);
+          acc = Math.min(acc, DT);
         } else stallT = 0;
+        measure(dt);
         ui.netWarn = stallT > 0.6;
         ui.netInfo =
           (stallT > 0.6 ? 'Waiting for opponent… ' : '') +

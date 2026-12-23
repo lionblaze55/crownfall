@@ -20,7 +20,7 @@ const REG_T = 180 * TICK, // normal time: 3 minutes
   OT_T = 60 * TICK; // overtime: 1 minute of triple mana
 // The one place the version is set. The Android build, the release workflow and the updater all read it.
 // Two players need the same version, because they run the same simulation.
-const VERSION = '1.8.0';
+const VERSION = '1.8.1';
 
 // prettier-ignore
 const RARE = {

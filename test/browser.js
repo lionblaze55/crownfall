@@ -86,6 +86,28 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     await p.context().close();
   });
 
+  await part('window sizes', async () => {
+    const p = await open('window sizes');
+    await p.click('#bSkirm');
+    await until(p, () => Battle.active() && Battle.S.tick > 5);
+    for (const [width, height] of [
+      [1920, 1080],
+      [1366, 650],
+      [900, 420],
+      [376, 932],
+      [280, 700],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await until(p, ([w, h]) => R.W === w && R.H === h, [width, height]);
+      const fits = await p.evaluate(() => {
+        const inside = b => b.x >= 0 && b.y >= 0 && b.x + b.w <= innerWidth && b.y + b.h <= innerHeight;
+        return [R.L.next, R.L.elix, ...R.L.cards].every(inside);
+      });
+      check(fits, `the hand and mana bar fit a ${width} by ${height} window`);
+    }
+    await p.context().close();
+  });
+
   await part('sound', async () => {
     const p = await open('sound');
     const bad = await p.evaluate(() =>
@@ -106,7 +128,8 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     const states = await Promise.all([a, b].map(p => p.evaluate(() => [Battle.desyncs, Battle.S.players[0].spent])));
     check(
       states.every(s => s[0] === 0 && s[1] > 0),
-      `${name}: both games agree after 20 seconds`,
+      `${name}: both games agree after 20 seconds` +
+        (states.every(s => s[0] === 0 && s[1] > 0) ? '' : ' ' + JSON.stringify(states)),
     );
   }
 
