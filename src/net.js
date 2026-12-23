@@ -21,6 +21,9 @@ const Net = (() => {
   const cfg = { host: '0.peerjs.com', port: 443, secure: true, path: '/', key: 'peerjs', ice: { iceServers: ICE } };
   const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+  // With ?debug=1 in the address, ui.js sets this to show each step of connecting on screen.
+  let log = () => {};
+
   // What the game sees of a connection. The functions below add send() and close() for each kind.
   class Conn {
     constructor(kind) {
@@ -85,6 +88,7 @@ const Net = (() => {
         } catch (e) {
           return;
         }
+        log('got ' + m.type + (m.payload && m.payload.msg ? ': ' + m.payload.msg : ''));
         if (m.type === 'OPEN') h.open && h.open();
         else if (m.type === 'ID-TAKEN') h.err && h.err('That room code is already in use.');
         else if (m.type === 'ERROR' || m.type === 'INVALID-KEY')
@@ -94,7 +98,8 @@ const Net = (() => {
       this.ws.onerror = () => {
         if (this.alive) h.err && h.err('Could not reach the matchmaking server. Check your internet connection.');
       };
-      this.ws.onclose = () => {
+      this.ws.onclose = e => {
+        log('server closed ' + e.code + ' ' + e.reason);
         clearInterval(this.hb);
         if (this.alive && h.lost) h.lost();
         this.alive = false;
@@ -105,7 +110,9 @@ const Net = (() => {
     }
     // Sends a message to another peer through the server.
     send(type, dst, payload) {
-      if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ type, dst, payload }));
+      const open = this.ws && this.ws.readyState === 1;
+      log((open ? 'sent ' : 'could not send ') + type);
+      if (open) this.ws.send(JSON.stringify({ type, dst, payload }));
     }
     close() {
       this.alive = false;
@@ -152,15 +159,22 @@ const Net = (() => {
     return c;
   }
   // New peer connection. Network candidates that arrive before the other side's description wait in a queue.
-  function makePc(sig, peerId) {
+  // connectionId names the attempt; the server's own client puts it on every message, so we do too.
+  function makePc(sig, peerId, connectionId) {
     const pc = new RTCPeerConnection(cfg.ice);
     const pend = [];
     pc._relay = false; // has a TURN server answered?
     pc.onicecandidate = e => {
       if (e.candidate && / typ relay /.test(e.candidate.candidate)) pc._relay = true;
       if (e.candidate)
-        sig.send('CANDIDATE', peerId(), { candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate, type: 'data' });
+        sig.send('CANDIDATE', peerId(), {
+          candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate,
+          type: 'data',
+          connectionId,
+        });
     };
+    pc.addEventListener('iceconnectionstatechange', () => log('link ' + pc.iceConnectionState));
+    pc.addEventListener('icecandidateerror', e => log('no answer from ' + e.url + ' ' + e.errorCode));
     pc._addCand = async cand => {
       if (pc.remoteDescription) {
         try {
@@ -218,10 +232,10 @@ const Net = (() => {
       if (text && status) status(text);
     };
     const p = new Promise((res, rej) => {
-      const answer = async (src, sdp) => {
+      const answer = async (src, { sdp, connectionId }) => {
         drop();
         peer = src;
-        const mine = (pc = makePc(sig, () => src));
+        const mine = (pc = makePc(sig, () => src, connectionId));
         const retry = () =>
           pc === mine && !done && drop("Couldn't connect. The room is still open, so your friend can try again.");
         stopWatch = watchPc(mine, retry);
@@ -245,7 +259,7 @@ const Net = (() => {
           const ans = await mine.createAnswer();
           await mine.setLocalDescription(ans);
           if (pc !== mine) return;
-          sig.send('ANSWER', src, { sdp: { type: ans.type, sdp: ans.sdp }, type: 'data' });
+          sig.send('ANSWER', src, { sdp: { type: ans.type, sdp: ans.sdp }, type: 'data', connectionId });
           if (status) status('Opponent found! Connecting…');
         } catch (e) {
           retry();
@@ -268,7 +282,7 @@ const Net = (() => {
         },
         msg: m => {
           if (done) return;
-          if (m.type === 'OFFER') answer(m.src, m.payload.sdp);
+          if (m.type === 'OFFER') answer(m.src, m.payload);
           else if (m.type === 'CANDIDATE' && pc && m.src === peer) pc._addCand(m.payload.candidate);
         },
       });
@@ -310,7 +324,8 @@ const Net = (() => {
         err: fail,
         open: async () => {
           status && status('Looking for room ' + code + '…');
-          pc = makePc(sig, () => hostId);
+          const connectionId = 'dc_' + randCode(8).toLowerCase();
+          pc = makePc(sig, () => hostId, connectionId);
           const dc = pc.createDataChannel('game', { ordered: true });
           dc.onopen = () => {
             if (done) return;
@@ -328,7 +343,7 @@ const Net = (() => {
             sig.send('OFFER', hostId, {
               sdp: { type: off.type, sdp: off.sdp },
               type: 'data',
-              connectionId: 'dc_' + randCode(8),
+              connectionId,
               label: 'game',
               serialization: 'json',
               reliable: true,
@@ -569,6 +584,7 @@ const Net = (() => {
   }
 
   return {
+    setLog: fn => (log = fn),
     hostOnline,
     joinOnline,
     hostLan,

@@ -11,6 +11,7 @@
   },
   "devDependencies": {
     "node-turn": "^0.0.6",
+    "peer": "^1.0.2",
     "playwright": "^1.49.0",
     "prettier": "^3.4.0"
   }
