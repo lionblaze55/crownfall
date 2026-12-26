@@ -111,6 +111,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 .stage.next{box-shadow:0 6px 0 rgba(10,8,20,.3),inset 0 0 0 3px var(--sun)}
 /* deck */
 .deck8{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.presets{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--mute)}
+.presets .seg{flex:1;margin:0;flex-wrap:nowrap}.presets .seg button{min-width:0}
+.deckbtns{display:flex;gap:8px;margin-top:12px}.deckbtns .btn{min-width:0;flex:1;padding:11px 6px;font-size:12px;letter-spacing:.04em;white-space:nowrap}
 .coll{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
 .card{position:relative;border-radius:10px;overflow:hidden;cursor:pointer;aspect-ratio:1/1.2;transition:transform .12s;box-shadow:0 4px 0 rgba(10,8,20,.35)}
 .card canvas{width:100%;height:100%;display:block;border-radius:6px}
@@ -250,10 +253,12 @@ input[type=range]{width:150px;accent-color:var(--sun)}
   <div class="scroll">
     <div class="panel">
       <div class="lbl">Your deck</div>
+      <div class="presets"><span>Preset</span><div class="seg" id="deckTabs"></div></div>
       <div class="deck8" id="deck8"></div>
       <div class="avg"><span>Average mana: <b id="avgE">0</b></span><span id="deckHint" class="hint" style="margin:0"></span></div>
+      <div class="deckbtns"><button class="btn small blue" id="bShuffle">Shuffle</button><button class="btn small ghost" id="bStarter">Starter deck</button><button class="btn small ghost" id="bUndo" style="display:none">Undo</button></div>
     </div>
-    <div class="hint">Tap a card in your collection, then tap a deck slot to swap. Long-press or tap a deck card for details.</div>
+    <div class="hint">Tap a card in your collection, then tap a deck slot to swap. Tap a deck card for details. The preset you leave selected is the deck you play with.</div>
     <div class="panel"><div class="lbl">Collection <span id="collCount"></span></div><div class="coll" id="coll"></div></div>
   </div>
 </section>

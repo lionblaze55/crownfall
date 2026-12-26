@@ -57,6 +57,13 @@ The button with three bars at the top left opens the match menu. Against the com
 against a friend it keeps going. **Forfeit match** is in there, and it asks for a second tap so you can't give up by
 accident.
 
+## Decks
+
+The deck builder keeps five presets, numbered 1 to 5. Whichever one is selected is the deck you play with, and changes
+are saved as you make them. **Shuffle** deals a random deck from the cards you own, always with something to attack with,
+a damage spell and something that hits air. **Starter deck** puts the eight starting cards back. **Undo** takes back
+either one.
+
 ## Levels
 
 Every match gives XP, and every level unlocks two more cards. See [Cards](Cards.md).

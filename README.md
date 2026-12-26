@@ -19,6 +19,7 @@ the same Wi-Fi.
 - Multiplayer by room code over the internet, or on local Wi-Fi without internet.
 - Skirmishes against random bots, and custom battles with your own match length, mana rate, starting mana and arena.
 - A tutorial in the first campaign stage.
+- Five deck presets, with a shuffle button for when you can't decide.
 - 21 arenas with their own weather and sounds.
 - Updates itself from GitHub releases, if you want it to.
 - No ads, accounts or tracking. The app is about a quarter of a megabyte, because all models, music and sounds are made

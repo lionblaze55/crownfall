@@ -270,14 +270,20 @@ class AIPlayer {
       if (d.tags.includes('tank') && el < 9.5) return this.place(S, h.c, this.backX(lx), 30.5);
       return this.place(S, h.c, lx, 17.5);
     }
-    // nothing to push with: cycle cheapest troop at the back
-    const tro = afford.filter(h => h.d.type !== 'spell').sort((a, b) => a.d.cost - b.d.cost);
-    if (tro.length && el >= 9.5) {
+    // nothing to push with: at full mana, play something rather than waste it. The cheapest troop at the back;
+    // with no troop in hand, a building in the middle, or a damage spell on the weakest tower.
+    if (el < 9.5) return null;
+    const tro = afford.filter(h => h.d.type === 'troop').sort((a, b) => a.d.cost - b.d.cost);
+    if (tro.length) {
       const h = tro[0];
-      if (h.d.type === 'building' || h.d.tags.includes('econ')) return null;
       if (h.d.tags.includes('ranged')) return this.place(S, h.c, lx, 27.5);
       return this.place(S, h.c, this.backX(lx), 30.5);
     }
+    const bld = afford.find(h => h.d.type === 'building' && !h.d.tags.includes('econ'));
+    if (bld) return this.place(S, bld.c, BR.length === 2 ? 9 - inw * 0.5 : lx + inw * 2.5, 21.5);
+    const spell = afford.find(h => h.d.type === 'spell' && h.d.dmg);
+    const tower = this.enemyTowers(S).reduce((b, t) => (!b || t.hp < b.hp ? t : b), null);
+    if (spell && tower) return { c: spell.c, x: tower.x, y: tower.y };
     return null;
   }
 

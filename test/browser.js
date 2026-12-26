@@ -38,7 +38,10 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     await until(p, () => window.UI && document.querySelector('#scr-title.on'));
     return p;
   }
+  // ONLY=decks,tutorial node test/browser.js runs just those parts.
+  const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
   const part = async (name, fn) => {
+    if (only && !only.includes(name)) return;
     try {
       await fn();
     } catch (e) {
@@ -123,6 +126,49 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     const none = await code('resetall');
     check(none[0] === 8 && none[1] === 0 && none[2] === 0, 'cheats: resetall goes back to 0 XP and the starter cards');
     await q.context().close();
+  });
+
+  await part('decks', async () => {
+    const mine = ['knight', 'archers', 'giant', 'bats', 'zap', 'fireball', 'cannon', 'whelp'];
+    const p = await open('decks', {
+      save: { deck: mine, unlocked: mine.concat('goblins', 'arrows', 'bonehorde', 'rifleman', 'boar', 'valkyrie') },
+    });
+    await p.click('#bDeck');
+    const deck = () => p.evaluate(() => Save.d.deck.join());
+    const starter = await p.evaluate(() => DEFAULT_DECK.join());
+    check((await deck()) === mine.join(), 'decks: an older save keeps its deck as preset 1');
+    await p.locator('#deckTabs button').nth(1).click();
+    check((await deck()) === starter, 'decks: the other presets start as the starter deck');
+    await p.click('#bShuffle');
+    const shuffled = await deck();
+    const legal = await p.evaluate(() => new Set(Save.d.deck).size === 8 && Save.d.deck.every(c => Save.d.unlocked.includes(c)));
+    check(shuffled !== starter && legal, 'decks: Shuffle deals eight different cards you own');
+    await p.click('#bUndo');
+    check((await deck()) === starter, 'decks: Undo brings the deck back');
+    await p.click('#bShuffle');
+    const kept = await deck();
+    await p.locator('#deckTabs button').nth(0).click();
+    await p.click('#bStarter');
+    check((await deck()) === starter, 'decks: Starter deck resets the preset');
+    await p.screenshot({ path: path.join(OUT, 'decks.png') });
+    // what a restart does: read the save again
+    await p.evaluate(() => {
+      Save.load();
+      UI.show('deck');
+    });
+    await p.locator('#deckTabs button').nth(1).click();
+    check((await deck()) === kept, 'decks: presets are still there after closing the game');
+    await p.click('[data-back]:visible');
+    await p.click('#bSkirm');
+    await until(p, () => Battle.active());
+    check(
+      await p.evaluate(
+        kept => Battle.S.players[0].hand.concat(Battle.S.players[0].queue).sort().join() === kept.split(',').sort().join(),
+        kept,
+      ),
+      'decks: the selected preset is the deck you play with',
+    );
+    await p.context().close();
   });
 
   await part('match length', async () => {

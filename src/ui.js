@@ -2,9 +2,17 @@
 // Everything outside the battle itself: saves, menus, campaign map, story scenes, deck builder, matchmaking,
 // results, settings and the update popup. The markup and styles are in shell.html; screens are <section>
 // elements with ids scr-*, switched by show().
+const DECK_SLOTS = 5; // deck presets
 const Save = {
   d: null,
   def() {
+    const d = this.blank();
+    // d.deck, the deck in use, is always the same array as the chosen preset, so editing one edits the other
+    d.decks = Array.from({ length: DECK_SLOTS }, () => DEFAULT_DECK.slice());
+    d.deck = d.decks[0];
+    return d;
+  },
+  blank() {
     return {
       v: 2,
       xp: 0, // experience from every kind of match
@@ -13,6 +21,8 @@ const Save = {
       name: 'Player',
       unlocked: START_CARDS.slice(),
       deck: DEFAULT_DECK.slice(),
+      decks: null,
+      deckSel: 0,
       stars: {},
       beaten: 0,
       wins: 0,
@@ -22,22 +32,27 @@ const Save = {
   load() {
     try {
       const s = JSON.parse(localStorage.getItem('crownfall.save') || 'null');
-      this.d = Object.assign(this.def(), s || {});
-      this.d.set = Object.assign(this.def().set, (s && s.set) || {});
+      this.d = Object.assign(this.blank(), s || {});
+      this.d.set = Object.assign(this.blank().set, (s && s.set) || {});
       // Before v2 the default volume was 80. Lower it for players who never moved the slider.
       if (this.d.v < 2) {
-        if (this.d.set.vol === 80) this.d.set.vol = this.def().set.vol;
+        if (this.d.set.vol === 80) this.d.set.vol = this.blank().set.vol;
         this.d.v = 2;
       }
       this.d.unlocked = this.d.unlocked.filter(c => CARDS[c]);
     } catch (e) {
-      this.d = this.def();
+      this.d = this.blank();
     }
-    this.d.deck = this.d.deck.filter(c => CARDS[c]);
-    while (this.d.deck.length < 8) {
-      const c = this.d.unlocked.find(u => this.d.deck.indexOf(u) < 0) || START_CARDS.find(u => this.d.deck.indexOf(u) < 0);
-      this.d.deck.push(c);
-    }
+    // Every preset is eight different cards that exist. A save from before presets keeps its deck as preset 1.
+    const fix = deck => {
+      const d = (Array.isArray(deck) ? deck : []).filter((c, i, a) => CARDS[c] && a.indexOf(c) === i).slice(0, 8);
+      while (d.length < 8) d.push(this.d.unlocked.concat(START_CARDS).find(u => d.indexOf(u) < 0));
+      return d;
+    };
+    const old = Array.isArray(this.d.decks) ? this.d.decks : [this.d.deck];
+    this.d.decks = Array.from({ length: DECK_SLOTS }, (_, i) => fix(old[i] || DEFAULT_DECK));
+    this.d.deckSel = this.d.deckSel >= 0 && this.d.deckSel < DECK_SLOTS ? Math.floor(this.d.deckSel) : 0;
+    this.d.deck = this.d.decks[this.d.deckSel];
   },
   save() {
     try {
@@ -761,9 +776,9 @@ const UI = (() => {
   const CUSTOM_DEF = { diff: 'normal', rate: 1, start: 5, deck: 'random', arena: 'random', len: 180 };
   // A random deck that can actually win: something to push with, a damage spell, something that hits air, and a sensible
   // average cost.
-  function randomDeck() {
-    const all = CARD_IDS.slice(),
-      has = (d, f) => d.some(c => f(CARDS[c]));
+  // pool: the cards to choose from (everything for bots, the unlocked ones for the player's Shuffle).
+  function randomDeck(pool) {
+    const all = (pool || CARD_IDS).slice();
     for (let tries = 0; tries < 200; tries++) {
       const d = [];
       const pick = f => {
@@ -783,7 +798,13 @@ const UI = (() => {
       )
         return d;
     }
-    return DEFAULT_DECK.slice();
+    if (!pool) return DEFAULT_DECK.slice();
+    // too few cards to be picky: any eight
+    for (let i = all.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+    return all.slice(0, 8);
   }
   const BOT_A = ['Captain', 'Old', 'Lady', 'Sir', 'Mad', 'Grand', 'Little', 'Brother', 'Duchess', 'Warden', 'Baron', 'Auntie'];
   const BOT_B = [
@@ -1121,11 +1142,62 @@ const UI = (() => {
   }
 
   // ---------- deck builder
+  let deckUndo = null; // what Shuffle or Starter deck replaced: {slot, cards}
+  // Switches to another preset.
+  function useDeck(i) {
+    Save.d.deckSel = i;
+    Save.d.deck = Save.d.decks[i];
+    selColl = null;
+    Save.save();
+    buildDeck();
+  }
+  // Replaces the cards of the preset in use, remembering the old ones for Undo.
+  function setDeck(cards, undo) {
+    deckUndo = undo ? { slot: Save.d.deckSel, cards: Save.d.deck.slice() } : null;
+    Save.d.deck.splice(0, 8, ...cards);
+    selColl = null;
+    Save.save();
+    Sound.play('card');
+    buildDeck();
+  }
+  // A new random deck from the cards you own, built to be playable: something to push with, a damage spell
+  // and something that hits air.
+  function shuffleDeck() {
+    if (Save.d.unlocked.length <= 8) {
+      toast('You only have eight cards so far. Play a match or two to unlock more.', 3000);
+      Sound.play('error');
+      return;
+    }
+    const same = d => d.every(c => Save.d.deck.indexOf(c) >= 0);
+    let d = randomDeck(Save.d.unlocked);
+    for (let i = 0; i < 5 && same(d); i++) d = randomDeck(Save.d.unlocked);
+    setDeck(d, true);
+  }
   function buildDeck() {
     const D = $('deck8'),
-      C = $('coll');
+      C = $('coll'),
+      tabs = $('deckTabs');
     D.innerHTML = '';
     C.innerHTML = '';
+    tabs.innerHTML = '';
+    Save.d.decks.forEach((_, i) => {
+      const b = document.createElement('button');
+      b.textContent = i + 1;
+      b.title = 'Preset ' + (i + 1);
+      if (i === Save.d.deckSel) b.className = 'on';
+      b.onclick = () => {
+        Sound.play('click');
+        useDeck(i);
+      };
+      tabs.appendChild(b);
+    });
+    $('bUndo').style.display = deckUndo && deckUndo.slot === Save.d.deckSel ? '' : 'none';
+    $('bShuffle').onclick = shuffleDeck;
+    $('bStarter').onclick = () => {
+      if (DEFAULT_DECK.every((c, i) => Save.d.deck[i] === c)) return toast('This is the starter deck already.');
+      setDeck(DEFAULT_DECK, true);
+    };
+    $('bUndo').onclick = () => setDeck(deckUndo.cards, false);
     Save.d.deck.forEach((id, i) => {
       const el = cardEl(id);
       el.onclick = () => {
@@ -1137,6 +1209,7 @@ const UI = (() => {
           }
           Save.d.deck[i] = selColl;
           selColl = null;
+          deckUndo = null;
           Save.save();
           Sound.play('card');
           buildDeck();

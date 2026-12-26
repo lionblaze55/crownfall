@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.1
+
+- **Deck presets.** The deck builder keeps five decks. The one you leave selected is the one you play with.
+- **Shuffle** deals a random, playable deck from the cards you own, and **Starter deck** puts the starting eight back.
+  **Undo** takes back either.
+- Bots no longer sit on full mana when their hand has no troop to send; they place a building or use a spell.
+
 ## 1.9.0
 
 - **Six new cards, each with a new ability.** Pavisers carry shields that soak whole hits. The Rimecaster slows what it
