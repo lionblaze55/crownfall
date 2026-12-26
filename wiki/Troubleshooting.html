@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting · Crownfall wiki</title>
+<meta name="description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta name="theme-color" content="#1b1830">
+<meta property="og:title" content="Troubleshooting · Crownfall wiki">
+<meta property="og:description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/crownfall/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Crownfall</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/crownfall" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Cards.html">Cards</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Troubleshooting.html" aria-current="page">Troubleshooting</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Modding.html">Changing the game</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">#</a></h1>
+<h2 id="room-didnt-answer">"Room didn't answer"<a class="headerlink" href="#room-didnt-answer" title="Permanent link">#</a></h2>
+<p>Check the code, and that your friend still has the room open. Rooms close when the game is closed.</p>
+<h2 id="your-networks-wont-connect-to-each-other">"Your networks won't connect to each other"<a class="headerlink" href="#your-networks-wont-connect-to-each-other" title="Permanent link">#</a></h2>
+<p>The two devices found each other but couldn't open a connection, not even through a relay server. This happens on some
+mobile networks and on school or office Wi-Fi. Try again once, then try a different network, or use
+<a href="Multiplayer.html#local-wi-fi">local Wi-Fi</a> if you're in the same place.</p>
+<h2 id="the-lan-game-doesnt-connect">The LAN game doesn't connect<a class="headerlink" href="#the-lan-game-doesnt-connect" title="Permanent link">#</a></h2>
+<p>Guest and public Wi-Fi often stops phones from seeing each other. Turn on one phone's hotspot and connect the other to
+it.</p>
+<h2 id="version-mismatch">"Version mismatch"<a class="headerlink" href="#version-mismatch" title="Permanent link">#</a></h2>
+<p>One of you has an older version. Update both; under <strong>Settings › Updates</strong> you can check right away.</p>
+<h2 id="the-battle-stutters">The battle stutters<a class="headerlink" href="#the-battle-stutters" title="Permanent link">#</a></h2>
+<p>The game switches to performance mode by itself when it's too slow. You can also turn off <strong>High quality graphics</strong> in
+Settings. It lowers the resolution and removes outlines.</p>
+<h2 id="the-layout-looks-wrong-or-the-screen-stays-empty">The layout looks wrong, or the screen stays empty<a class="headerlink" href="#the-layout-looks-wrong-or-the-screen-stays-empty" title="Permanent link">#</a></h2>
+<p>Update <strong>Android System WebView</strong> and Chrome in your app store. The game is drawn by them, and very old versions are
+missing things it uses.</p>
+<h2 id="the-update-wont-install">The update won't install<a class="headerlink" href="#the-update-wont-install" title="Permanent link">#</a></h2>
+<p>Android may be asking whether Crownfall is allowed to install apps. Allow it, then tap <strong>Update</strong> again. If it says the
+app conflicts with another package, your copy was signed with a different key. Uninstall it (this deletes your
+progress) and install from the <a href="https://lionblaze55.github.io/crownfall/download.html">download page</a>.</p>
+<h2 id="something-else">Something else<a class="headerlink" href="#something-else" title="Permanent link">#</a></h2>
+<p>Open an issue on <a href="https://github.com/lionblaze55/crownfall/issues">GitHub</a> with your phone, Android version and what
+happened.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/crownfall/edit/main/docs/Troubleshooting.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Crownfall is free software under the <a href="https://github.com/lionblaze55/crownfall/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/crownfall">Source</a> · <a href="https://github.com/lionblaze55/crownfall/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

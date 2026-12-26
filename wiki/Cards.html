@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cards · Crownfall wiki</title>
+<meta name="description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta name="theme-color" content="#1b1830">
+<meta property="og:title" content="Cards · Crownfall wiki">
+<meta property="og:description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/crownfall/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Crownfall</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/crownfall" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Cards.html" aria-current="page">Cards</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Modding.html">Changing the game</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="cards">Cards<a class="headerlink" href="#cards" title="Permanent link">#</a></h1>
+<p>There are 40 cards. You start with eight. The rest are locked only to keep your first matches simple, and they unlock
+quickly:</p>
+<ul>
+<li>Every match gives XP, whether you win or lose: 100 for winning against a friend and 60 for losing, 40 or 15 against a
+  bot, 60 for a campaign stage the first time. A match you give up in the first 45 seconds gives none.</li>
+<li>Every 100 XP is a level, and each level unlocks the next two cards.</li>
+<li>Campaign stages still hand out the cards in the "You get it from" column when you beat them.</li>
+</ul>
+<p>Tap a locked card in the deck builder to see the level it unlocks at. In skirmishes and custom battles the bots can use
+all of them.</p>
+<h2 id="abilities">Abilities<a class="headerlink" href="#abilities" title="Permanent link">#</a></h2>
+<p>Most cards just hit things. A few do something else:</p>
+<table>
+<thead>
+<tr>
+<th>Ability</th>
+<th>Cards</th>
+<th>How it works</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shield</td>
+<td>Pavisers</td>
+<td>The shield soaks up whole hits until it breaks. Even a Thunderkeg only breaks the shield</td>
+</tr>
+<tr>
+<td>Slow</td>
+<td>Rimecaster</td>
+<td>Whatever its shards hit moves and attacks a third slower for 2.5 seconds, towers included</td>
+</tr>
+<tr>
+<td>Chain lightning</td>
+<td>Stormcaller</td>
+<td>Hits one enemy, then jumps to two more within three tiles</td>
+</tr>
+<tr>
+<td>Rising damage</td>
+<td>Sunlance</td>
+<td>Its beam does 4 times the damage after 2 seconds on one target and 12 times after 4. A new target starts over</td>
+</tr>
+<tr>
+<td>Healing</td>
+<td>Lantern Sister, Mend</td>
+<td>The Sister heals every friendly troop near her every 1.5 seconds. Mend is a spell that does it once, in four waves</td>
+</tr>
+<tr>
+<td>Speed</td>
+<td>War Drums</td>
+<td>Your troops and buildings in the circle move and attack a third faster for six seconds</td>
+</tr>
+<tr>
+<td>Freeze and stun</td>
+<td>Frostbind, Frost Sprite, Sparkbolt</td>
+<td>Frozen or stunned troops and towers do nothing until it wears off</td>
+</tr>
+<tr>
+<td>Charge</td>
+<td>Lancer, Log Rammers</td>
+<td>After a short run they move at double speed and their first hit does double damage</td>
+</tr>
+</tbody>
+</table>
+<p>Health and damage are per unit, so "150 ×3" is three units with 150 each. Damage is per hit.</p>
+<h2 id="troops">Troops<a class="headerlink" href="#troops" title="Permanent link">#</a></h2>
+<!-- troops -->
+
+<table>
+<thead>
+<tr>
+<th>Card</th>
+<th>Mana</th>
+<th>Health</th>
+<th>Damage</th>
+<th>Hits</th>
+<th>You get it from</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Frost Sprite</strong></td>
+<td>1</td>
+<td>190</td>
+<td>110</td>
+<td>air and ground</td>
+<td>stage 11</td>
+<td>Leaps onto enemies and bursts into ice, freezing everything nearby for a moment.</td>
+</tr>
+<tr>
+<td><strong>Bone Lobber</strong></td>
+<td>2</td>
+<td>304</td>
+<td>225</td>
+<td>ground</td>
+<td>stage 1</td>
+<td>A giggling skeleton that lobs bombs at groups of ground troops.</td>
+</tr>
+<tr>
+<td><strong>Scamps</strong></td>
+<td>2</td>
+<td>218 ×3</td>
+<td>130 ×3</td>
+<td>ground</td>
+<td>the start</td>
+<td>Three nimble stabbers. Fast, cheap and furious.</td>
+</tr>
+<tr>
+<td><strong>Spearlings</strong></td>
+<td>2</td>
+<td>150 ×3</td>
+<td>77 ×3</td>
+<td>air and ground</td>
+<td>stage 11</td>
+<td>Three scamps with throwing spears. Cheap ranged chip damage that hits air.</td>
+</tr>
+<tr>
+<td><strong>Bone Horde</strong></td>
+<td>3</td>
+<td>92 ×12</td>
+<td>81 ×12</td>
+<td>ground</td>
+<td>the start</td>
+<td>A rattling horde of twelve skeletons. Shreds tanks, fears splash.</td>
+</tr>
+<tr>
+<td><strong>Duskwings</strong></td>
+<td>3</td>
+<td>230 ×3</td>
+<td>107 ×3</td>
+<td>air and ground</td>
+<td>stage 2</td>
+<td>A screeching flock that flies over the river and everything else.</td>
+</tr>
+<tr>
+<td><strong>Gargoyle</strong></td>
+<td>3</td>
+<td>800</td>
+<td>312</td>
+<td>air and ground</td>
+<td>stage 13</td>
+<td>A stone-winged brute that hits hard and soaks a surprising amount of damage.</td>
+</tr>
+<tr>
+<td><strong>Longbows</strong></td>
+<td>3</td>
+<td>289 ×2</td>
+<td>102 ×2</td>
+<td>air and ground</td>
+<td>the start</td>
+<td>A pair of sharp-eyed longbowmen. They hit air and ground.</td>
+</tr>
+<tr>
+<td><strong>Pavisers</strong></td>
+<td>3</td>
+<td>110 ×3</td>
+<td>118 ×3</td>
+<td>ground</td>
+<td>stage 10</td>
+<td>Three guards behind tall shields. A shield soaks up one whole hit, however big, before it breaks.</td>
+</tr>
+<tr>
+<td><strong>Rimecaster</strong></td>
+<td>3</td>
+<td>620</td>
+<td>90</td>
+<td>air and ground</td>
+<td>stage 8</td>
+<td>Shards of ice that slow everything they hit by a third: troops, buildings and towers.</td>
+</tr>
+<tr>
+<td><strong>Shieldbearer</strong></td>
+<td>3</td>
+<td>1766</td>
+<td>202</td>
+<td>ground</td>
+<td>the start</td>
+<td>A sturdy swordsman. Cheap, tough and reliable on defense or offense.</td>
+</tr>
+<tr>
+<td><strong>Ironclad</strong></td>
+<td>4</td>
+<td>1300</td>
+<td>720</td>
+<td>ground</td>
+<td>stage 6</td>
+<td>Clanking armor, devastating blade. Melts tanks.</td>
+</tr>
+<tr>
+<td><strong>Lantern Sister</strong></td>
+<td>4</td>
+<td>1000</td>
+<td>110</td>
+<td>air and ground</td>
+<td>stage 16</td>
+<td>Her lantern heals every friendly troop near her, herself included, as long as she stands.</td>
+</tr>
+<tr>
+<td><strong>Log Rammers</strong></td>
+<td>4</td>
+<td>967</td>
+<td>286</td>
+<td>buildings</td>
+<td>stage 15</td>
+<td>Two brutes and a log. Charges a building, smashes it, then the brutes keep swinging.</td>
+</tr>
+<tr>
+<td><strong>Rifleman</strong></td>
+<td>4</td>
+<td>600</td>
+<td>186</td>
+<td>air and ground</td>
+<td>stage 2</td>
+<td>A long-range sharpshooter. Keep her safe behind a tank.</td>
+</tr>
+<tr>
+<td><strong>Shieldmaiden</strong></td>
+<td>4</td>
+<td>1908</td>
+<td>267</td>
+<td>ground</td>
+<td>stage 4</td>
+<td>Spins her axe through everything around her.</td>
+</tr>
+<tr>
+<td><strong>Stormcaller</strong></td>
+<td>4</td>
+<td>640</td>
+<td>170</td>
+<td>air and ground</td>
+<td>stage 25</td>
+<td>Her lightning strikes one enemy, then jumps to two more nearby.</td>
+</tr>
+<tr>
+<td><strong>Tusk Charger</strong></td>
+<td>4</td>
+<td>1900</td>
+<td>337</td>
+<td>buildings</td>
+<td>stage 3</td>
+<td>Leaps the river and charges straight at buildings.</td>
+</tr>
+<tr>
+<td><strong>Whelp</strong></td>
+<td>4</td>
+<td>1000</td>
+<td>148</td>
+<td>air and ground</td>
+<td>stage 4</td>
+<td>A young dragon with a fiery temper. Splash damage from the sky.</td>
+</tr>
+<tr>
+<td><strong>Brutes</strong></td>
+<td>5</td>
+<td>636 ×5</td>
+<td>159 ×5</td>
+<td>ground</td>
+<td>stage 12</td>
+<td>Five burly axe-swingers. Shred tanks, but splash makes them sad.</td>
+</tr>
+<tr>
+<td><strong>Hexwitch</strong></td>
+<td>5</td>
+<td>696</td>
+<td>110</td>
+<td>air and ground</td>
+<td>stage 17</td>
+<td>Raises three skeletons every seven seconds and hexes crowds from range.</td>
+</tr>
+<tr>
+<td><strong>Lancer</strong></td>
+<td>5</td>
+<td>1843</td>
+<td>392</td>
+<td>ground</td>
+<td>stage 7</td>
+<td>After a short run he charges at double speed for double damage.</td>
+</tr>
+<tr>
+<td><strong>Pyromancer</strong></td>
+<td>5</td>
+<td>640</td>
+<td>256</td>
+<td>air and ground</td>
+<td>stage 5</td>
+<td>Hurls exploding fireballs into crowds of air and ground troops.</td>
+</tr>
+<tr>
+<td><strong>Sky Bomber</strong></td>
+<td>5</td>
+<td>1950</td>
+<td>640</td>
+<td>buildings</td>
+<td>stage 7</td>
+<td>Drifts to buildings and drops heavy bombs. Explodes when popped.</td>
+</tr>
+<tr>
+<td><strong>Stonehulk</strong></td>
+<td>5</td>
+<td>4500</td>
+<td>274</td>
+<td>buildings</td>
+<td>the start</td>
+<td>Slow and enormous. Ignores troops and pounds buildings.</td>
+</tr>
+<tr>
+<td><strong>Colossus</strong></td>
+<td>7</td>
+<td>3610</td>
+<td>767</td>
+<td>ground</td>
+<td>stage 9</td>
+<td>An unstoppable armored titan. Slow, heavy and terrifying.</td>
+</tr>
+</tbody>
+</table>
+<!-- end -->
+
+<h2 id="buildings">Buildings<a class="headerlink" href="#buildings" title="Permanent link">#</a></h2>
+<p>Buildings lose health on their own until they fall down.</p>
+<!-- buildings -->
+
+<table>
+<thead>
+<tr>
+<th>Card</th>
+<th>Mana</th>
+<th>Health</th>
+<th>Lasts</th>
+<th>You get it from</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Ballista</strong></td>
+<td>3</td>
+<td>824</td>
+<td>30 s</td>
+<td>the start</td>
+<td>A bolt-firing turret that distracts ground troops. Decays over 30s.</td>
+</tr>
+<tr>
+<td><strong>Bone Tomb</strong></td>
+<td>3</td>
+<td>524</td>
+<td>40 s</td>
+<td>stage 3</td>
+<td>Raises a skeleton every few seconds. Four more burst out when destroyed.</td>
+</tr>
+<tr>
+<td><strong>Siege Lobber</strong></td>
+<td>4</td>
+<td>1200</td>
+<td>30 s</td>
+<td>stage 14</td>
+<td>Lobs shells from very long range. Blind to anything standing right next to it.</td>
+</tr>
+<tr>
+<td><strong>Sunlance</strong></td>
+<td>5</td>
+<td>1100</td>
+<td>35 s</td>
+<td>stage 9</td>
+<td>A crystal spire. Its beam burns hotter the longer it stays on one target, so it melts tanks and wastes itself on swarms.</td>
+</tr>
+<tr>
+<td><strong>Amber Well</strong></td>
+<td>6</td>
+<td>888</td>
+<td>70 s</td>
+<td>stage 19</td>
+<td>Taps amber sap: one mana every 7.5 seconds while it stands. Protect your investment.</td>
+</tr>
+</tbody>
+</table>
+<!-- end -->
+
+<h2 id="spells">Spells<a class="headerlink" href="#spells" title="Permanent link">#</a></h2>
+<p>Spells can be cast anywhere and do less damage to towers.</p>
+<!-- spells -->
+
+<table>
+<thead>
+<tr>
+<th>Card</th>
+<th>Mana</th>
+<th>Damage</th>
+<th>Radius</th>
+<th>You get it from</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Sparkbolt</strong></td>
+<td>2</td>
+<td>192</td>
+<td>2.5 tiles</td>
+<td>stage 1</td>
+<td>Lightning strikes instantly and stuns everything briefly.</td>
+</tr>
+<tr>
+<td><strong>War Drums</strong></td>
+<td>2</td>
+<td>-</td>
+<td>3.5 tiles</td>
+<td>stage 20</td>
+<td>Your troops and buildings in the circle move and attack a third faster for six seconds.</td>
+</tr>
+<tr>
+<td><strong>Mend</strong></td>
+<td>3</td>
+<td>heals 140 ×4</td>
+<td>3.5 tiles</td>
+<td>stage 16</td>
+<td>Soothing amber light. Heals your troops and buildings in the area four times.</td>
+</tr>
+<tr>
+<td><strong>Scamp Sack</strong></td>
+<td>3</td>
+<td>-</td>
+<td>-</td>
+<td>stage 6</td>
+<td>Fling a sack of scamps anywhere in the arena.</td>
+</tr>
+<tr>
+<td><strong>Volley</strong></td>
+<td>3</td>
+<td>122 ×3</td>
+<td>4 tiles</td>
+<td>the start</td>
+<td>Three volleys rain on a wide area. Perfect against swarms.</td>
+</tr>
+<tr>
+<td><strong>Blight</strong></td>
+<td>4</td>
+<td>70 ×8</td>
+<td>3.5 tiles</td>
+<td>stage 18</td>
+<td>A choking spore cloud that eats away at everything inside for eight seconds.</td>
+</tr>
+<tr>
+<td><strong>Firepot</strong></td>
+<td>4</td>
+<td>689</td>
+<td>2.5 tiles</td>
+<td>the start</td>
+<td>Blasts an area and knocks back small troops.</td>
+</tr>
+<tr>
+<td><strong>Frostbind</strong></td>
+<td>4</td>
+<td>150</td>
+<td>3 tiles</td>
+<td>stage 5</td>
+<td>Freezes troops, buildings and towers solid for 4 seconds.</td>
+</tr>
+<tr>
+<td><strong>Thunderkeg</strong></td>
+<td>6</td>
+<td>1484</td>
+<td>2 tiles</td>
+<td>stage 8</td>
+<td>Massive damage to a small area. Slow to arrive.</td>
+</tr>
+</tbody>
+</table>
+<!-- end -->
+
+<p>These tables are written by <code>node tools/cards-page.js</code> from <a href="https://github.com/lionblaze55/crownfall/blob/main/src/data.js"><code>src/data.js</code></a>.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/crownfall/edit/main/docs/Cards.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Crownfall is free software under the <a href="https://github.com/lionblaze55/crownfall/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/crownfall">Source</a> · <a href="https://github.com/lionblaze55/crownfall/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

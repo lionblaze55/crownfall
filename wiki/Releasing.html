@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Releasing · Crownfall wiki</title>
+<meta name="description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta name="theme-color" content="#1b1830">
+<meta property="og:title" content="Releasing · Crownfall wiki">
+<meta property="og:description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/crownfall/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Crownfall</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/crownfall" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Cards.html">Cards</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Modding.html">Changing the game</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html" aria-current="page">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="releasing">Releasing<a class="headerlink" href="#releasing" title="Permanent link">#</a></h1>
+<h2 id="making-a-release">Making a release<a class="headerlink" href="#making-a-release" title="Permanent link">#</a></h2>
+<ol>
+<li>Add a section for the new version at the top of <code>CHANGELOG.md</code> (<code>## 1.9.0</code>, then the notes).</li>
+<li>Change <code>VERSION</code> in <code>src/data.js</code>. The app's version name and code come from it.</li>
+<li>Commit and push to <code>main</code>.</li>
+<li>Publish it, in one of two ways:</li>
+</ol>
+<p><strong>From your computer.</strong> Run <code>tools/drop-release.sh</code>. It builds the signed APK and pushes it to the <code>apk-drop</code> branch. The
+<strong>Publish APK</strong> workflow on that branch creates the tag and the GitHub release with that version's changelog section,
+the APK, its checksum and the browser version, then rebuilds the website.</p>
+<p><strong>Fully on GitHub.</strong> With the signing key in the repository secrets (below), the <strong>Release</strong> workflow does all of it as
+soon as a new <code>VERSION</code> reaches <code>main</code>. Without the secrets it skips quietly.</p>
+<p>A version that already has a release is never published twice.</p>
+<h2 id="the-built-in-updater">The built-in updater<a class="headerlink" href="#the-built-in-updater" title="Permanent link">#</a></h2>
+<p>The app asks <code>api.github.com/repos/lionblaze55/crownfall/releases/latest</code> and offers the <code>.apk</code> attached to it. For that to
+keep working:</p>
+<ul>
+<li>tag releases <code>v&lt;version&gt;</code>, like <code>v1.9.0</code>;</li>
+<li>attach one APK, signed with the same key as before.</li>
+</ul>
+<p>The release text becomes the popup's notes, up to the line that starts with <code>**Install:**</code>.</p>
+<h2 id="signing">Signing<a class="headerlink" href="#signing" title="Permanent link">#</a></h2>
+<p>Every release has to be signed with the same key, or Android refuses to install it as an update. Keep a backup of the
+keystore somewhere safe, and never commit it.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CROWNFALL_KEYSTORE</code></td>
+<td>Path to the keystore, on your computer</td>
+</tr>
+<tr>
+<td><code>CROWNFALL_KEYSTORE_BASE64</code></td>
+<td>The keystore as base64, for the GitHub secret</td>
+</tr>
+<tr>
+<td><code>CROWNFALL_KEYSTORE_PASSWORD</code></td>
+<td>Keystore password</td>
+</tr>
+<tr>
+<td><code>CROWNFALL_KEY_ALIAS</code></td>
+<td>Key alias</td>
+</tr>
+<tr>
+<td><code>CROWNFALL_KEY_PASSWORD</code></td>
+<td>Key password</td>
+</tr>
+</tbody>
+</table>
+<p>On your computer they're environment variables. On GitHub they go under <strong>Settings › Secrets and variables › Actions</strong>.
+Without them, release builds use the debug key.</p>
+<h2 id="the-website">The website<a class="headerlink" href="#the-website" title="Permanent link">#</a></h2>
+<p><code>site/build.py</code> builds the website, and the <strong>Website</strong> workflow publishes it to the <code>gh-pages</code> branch whenever the site,
+this wiki, the changelog or the game changes, and after each release.</p>
+<ul>
+<li>The front page is <code>site/pages/index.html</code>. The header and footer are in <code>site/template.html</code>.</li>
+<li>Wiki pages are the files in <code>docs/</code>. Add new ones to the <code>WIKI</code> list in <code>site/build.py</code>.</li>
+<li>The game at <code>/play/</code> is built from <code>src/</code> at the same time.</li>
+</ul>
+<p>To see it on your computer:</p>
+<pre><code>pip install markdown
+python3 site/build.py
+python3 -m http.server -d _site
+</code></pre>
+<p>New screenshots: <code>python3 build.py &amp;&amp; node tools/screenshots.js</code>, then convert them to WebP at 600 pixels wide, for example
+with <code>cwebp -resize 600 0 -q 82 map.png -o map.webp</code>.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/crownfall/edit/main/docs/Releasing.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Crownfall is free software under the <a href="https://github.com/lionblaze55/crownfall/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/crownfall">Source</a> · <a href="https://github.com/lionblaze55/crownfall/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

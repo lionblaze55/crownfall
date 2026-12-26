@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changing the game · Crownfall wiki</title>
+<meta name="description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta name="theme-color" content="#1b1830">
+<meta property="og:title" content="Changing the game · Crownfall wiki">
+<meta property="og:description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/crownfall/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Crownfall</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/crownfall" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Cards.html">Cards</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Modding.html" aria-current="page">Changing the game</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="changing-the-game">Changing the game<a class="headerlink" href="#changing-the-game" title="Permanent link">#</a></h1>
+<p>Most changes are in the data files. After a change, run <code>python3 build.py</code> and open <code>dist/index.html</code> in a browser.</p>
+<h2 id="cards">Cards<a class="headerlink" href="#cards" title="Permanent link">#</a></h2>
+<p>Cards are in <code>CARDS</code> in <a href="https://github.com/lionblaze55/crownfall/blob/main/src/data.js"><code>src/data.js</code></a>, one per line, with every field explained above the table.
+Changing numbers is safe. Then:</p>
+<ul>
+<li><code>node test/rules.js</code> checks that nothing gets stuck.</li>
+<li><code>node test/balance.js cards</code> shows each card's win rate in random decks.</li>
+<li><code>node tools/cards-page.js</code> updates the <a href="Cards.html">card list</a> in this wiki.</li>
+</ul>
+<p>Don't rename the ids (<code>knight</code>, <code>giant</code>). Saves and multiplayer use them. <code>n</code> is the name players see.</p>
+<p>For a new card, add a line, then give it a look in <code>look()</code> in <code>art3d.js</code>, a 2D look in <code>art.js</code> and sounds in <code>SFX</code> in
+<code>audio.js</code>. To make it winnable, put its id in a stage's <code>reward</code>. Cards unlock by level in the order of the stage
+rewards (<code>UNLOCK_ORDER</code> in <code>story.js</code>); <code>XP_LEVEL</code> and <code>LEVEL_CARDS</code> there set how fast.</p>
+<p>The abilities are fields too: <code>shield</code>, <code>slow</code>, <code>chain</code> and <code>chainRng</code>, <code>ramp</code>, <code>healEvery</code> with <code>healAmt</code> and <code>healRad</code>,
+and <code>rage</code> for spells. <code>node test/rules.js</code> has a small staged fight for each, which is a good place to copy from.</p>
+<h2 id="campaign-stages">Campaign stages<a class="headerlink" href="#campaign-stages" title="Permanent link">#</a></h2>
+<p>Acts I and II are in <code>STAGES</code> in <code>data.js</code>, Act III in <code>story.js</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>theme</code></td>
+<td>The arena, a key of <code>THEMES</code></td>
+</tr>
+<tr>
+<td><code>deck</code></td>
+<td>Eight card ids</td>
+</tr>
+<tr>
+<td><code>ai</code></td>
+<td>How well it plays; see the top of <code>ai.js</code></td>
+</tr>
+<tr>
+<td><code>mul</code></td>
+<td>Health and damage of its troops and towers, 1 is the same as yours</td>
+</tr>
+<tr>
+<td><code>reward</code></td>
+<td>Cards the player gets for winning</td>
+</tr>
+<tr>
+<td><code>av</code></td>
+<td>Its portrait</td>
+</tr>
+<tr>
+<td><code>rules</code></td>
+<td>Special rules, below</td>
+</tr>
+</tbody>
+</table>
+<p><code>rules</code> can have:</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Example</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>storm</code></td>
+<td><code>9</code></td>
+<td>Lightning strikes a random spot every 9 seconds, hurting both sides</td>
+</tr>
+<tr>
+<td><code>erate</code></td>
+<td><code>[1, 1.12]</code></td>
+<td>Mana rate of the player and the opponent</td>
+</tr>
+<tr>
+<td><code>towerHp</code></td>
+<td><code>[1, 1.25]</code></td>
+<td>Tower health of the player and the opponent</td>
+</tr>
+<tr>
+<td><code>startE</code></td>
+<td><code>[7, 5]</code></td>
+<td>Starting mana of the player and the opponent</td>
+</tr>
+</tbody>
+</table>
+<p>Dialogue is in <code>STORY</code> in <code>story.js</code>, in the same order as the stages. <code>node test/balance.js campaign</code> shows how often a
+decent player beats each stage.</p>
+<h2 id="arenas">Arenas<a class="headerlink" href="#arenas" title="Permanent link">#</a></h2>
+<p>An arena is a set of ground colours in <code>THEMES</code> (<code>data.js</code> or <code>story.js</code>), plus in <code>render.js</code> its light and hills in
+<code>MOOD</code>, its scenery in <code>SC</code> and its weather in <code>WXK</code>. Its background sound is in <code>AMB</code> in <code>audio.js</code>. Add it to a region in
+<code>REGIONS</code> so the map knows where it belongs, and give it a name in <code>ARENA_N</code> in <code>ui.js</code>.</p>
+<p>The game plays on two lanes everywhere. <code>LANE_SETS</code> in <code>data.js</code> also has layouts with one, three and four lanes, each
+with its own tower and one castle, and the rules, bots and arenas all follow them: <code>Sim.create({ lanes: 3, ... })</code>, or
+<code>lanes: 3</code> in <code>Battle.start</code>. No menu offers them.</p>
+<h2 id="sounds-and-music">Sounds and music<a class="headerlink" href="#sounds-and-music" title="Permanent link">#</a></h2>
+<p>Every sound is a short recipe in <code>R</code> in <code>audio.js</code>. Songs are chord and melody patterns in <code>SONG</code>.</p>
+<h2 id="your-own-version">Your own version<a class="headerlink" href="#your-own-version" title="Permanent link">#</a></h2>
+<p>If you publish a fork, change <code>REPO</code> in <code>AppUpdater.kt</code> so it looks for updates in your repository, and the
+<code>applicationId</code> in <code>app/build.gradle.kts</code> so it can be installed next to the original.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/crownfall/edit/main/docs/Modding.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Crownfall is free software under the <a href="https://github.com/lionblaze55/crownfall/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/crownfall">Source</a> · <a href="https://github.com/lionblaze55/crownfall/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

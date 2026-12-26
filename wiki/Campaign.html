@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign · Crownfall wiki</title>
+<meta name="description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta name="theme-color" content="#1b1830">
+<meta property="og:title" content="Campaign · Crownfall wiki">
+<meta property="og:description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/crownfall/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Crownfall</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/crownfall" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Cards.html">Cards</a>
+<a href="Campaign.html" aria-current="page">Campaign</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Modding.html">Changing the game</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="campaign">Campaign<a class="headerlink" href="#campaign" title="Permanent link">#</a></h1>
+<p>30 stages in three acts. The first one, against Pip the Squire, is a tutorial. Beating a stage opens the next one, and
+most stages in the first two acts give you new cards. You
+earn up to three crowns per stage, one for each tower you take, and you can replay stages to improve them.</p>
+<p>The map at the top shows where you are. Tap a numbered stage to open it, or scroll down for the list. Tap an act's title to
+see its opening again.</p>
+<p>Opponents get better as you go: they react faster, make fewer mistakes, and later ones are a little tougher than you.</p>
+<h2 id="act-i-the-realm">Act I: The Realm<a class="headerlink" href="#act-i-the-realm" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Opponent</th>
+<th>Arena</th>
+<th>You win</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Pip the Squire</td>
+<td>Training Meadow</td>
+<td>Bone Lobber, Sparkbolt</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Grizzle</td>
+<td>Scamp Thicket</td>
+<td>Rifleman, Duskwings</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Old Mortis</td>
+<td>Whispering Boneyard</td>
+<td>Tusk Charger, Bone Tomb</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Marksman Wren</td>
+<td>Sunscorch Canyon</td>
+<td>Shieldmaiden, Whelp</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Sir Hamm</td>
+<td>Bristleback Farm</td>
+<td>Pyromancer, Frostbind</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Skyqueen Vessa</td>
+<td>Cloudspire Cliffs</td>
+<td>Ironclad, Scamp Sack</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Ironjaw</td>
+<td>The Great Forge</td>
+<td>Lancer, Sky Bomber</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Frostmother Ysolde</td>
+<td>Glacier Hollow</td>
+<td>Thunderkeg</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Pyre Lord Ashka</td>
+<td>Cinder Caldera</td>
+<td>Colossus</td>
+</tr>
+<tr>
+<td>10</td>
+<td>King Aurelian</td>
+<td>The Golden Throne</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<h2 id="act-ii-the-wildlands">Act II: The Wildlands<a class="headerlink" href="#act-ii-the-wildlands" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Opponent</th>
+<th>Arena</th>
+<th>You win</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>11</td>
+<td>Huntress Kesh</td>
+<td>Amberwood Hollow</td>
+<td>Spearlings, Frost Sprite</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Brother Grub</td>
+<td>Mirefen Marsh</td>
+<td>Brutes</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Sister Lune</td>
+<td>Moonwell Rise</td>
+<td>Gargoyle</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Captain Brask</td>
+<td>Dune Sea Battery</td>
+<td>Siege Lobber</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Ruk &amp; Rok</td>
+<td>Splintered Crossing</td>
+<td>Log Rammers</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Abbess Maren</td>
+<td>Lantern Cloister</td>
+<td>Mend</td>
+</tr>
+<tr>
+<td>17</td>
+<td>Hexmother Vey</td>
+<td>Gloomroot Bog</td>
+<td>Hexwitch</td>
+</tr>
+<tr>
+<td>18</td>
+<td>Plaguelord Sorn</td>
+<td>Ashen Fields</td>
+<td>Blight</td>
+</tr>
+<tr>
+<td>19</td>
+<td>Magnate Oriel</td>
+<td>Amber Refinery</td>
+<td>Amber Well</td>
+</tr>
+<tr>
+<td>20</td>
+<td>Queen Seraphine</td>
+<td>Sunfall Citadel</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<h2 id="act-iii-the-eclipse">Act III: The Eclipse<a class="headerlink" href="#act-iii-the-eclipse" title="Permanent link">#</a></h2>
+<p>There are no new cards here, but some battles have special rules. They're listed before you start.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Opponent</th>
+<th>Arena</th>
+<th>Special rules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>21</td>
+<td>The Gloamwarden</td>
+<td>Eclipse Gate</td>
+<td>-</td>
+</tr>
+<tr>
+<td>22</td>
+<td>Mortis, Hollowed</td>
+<td>Hollow Boneyard</td>
+<td>-</td>
+</tr>
+<tr>
+<td>23</td>
+<td>Sable &amp; Shade</td>
+<td>Drowned Ruins</td>
+<td>-</td>
+</tr>
+<tr>
+<td>24</td>
+<td>Mother Moth</td>
+<td>Lantern Glade</td>
+<td>-</td>
+</tr>
+<tr>
+<td>25</td>
+<td>Warden Cinder</td>
+<td>Thunderhead Pass</td>
+<td>lightning every 9 s</td>
+</tr>
+<tr>
+<td>26</td>
+<td>The Pale Choir</td>
+<td>Frozen Hollow</td>
+<td>-</td>
+</tr>
+<tr>
+<td>27</td>
+<td>The Ashen Herald</td>
+<td>Magma Rift</td>
+<td>its mana fills 12% faster</td>
+</tr>
+<tr>
+<td>28</td>
+<td>Gravelord Umber</td>
+<td>Shattered Throne</td>
+<td>-</td>
+</tr>
+<tr>
+<td>29</td>
+<td>The Eclipse Knight</td>
+<td>The Last Bridge</td>
+<td>lightning every 11 s, its mana fills 8% faster</td>
+</tr>
+<tr>
+<td>30</td>
+<td>The Hollow King</td>
+<td>Throne of the Eclipse</td>
+<td>lightning every 10 s, its mana fills 10% faster, its towers have 25% more health, you start with 7 mana</td>
+</tr>
+</tbody>
+</table>
+<h2 id="story-scenes">Story scenes<a class="headerlink" href="#story-scenes" title="Permanent link">#</a></h2>
+<p>You can skip a scene with the button in the corner, or turn them all off with <strong>Story scenes</strong> in Settings.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/crownfall/edit/main/docs/Campaign.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Crownfall is free software under the <a href="https://github.com/lionblaze55/crownfall/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/crownfall">Source</a> · <a href="https://github.com/lionblaze55/crownfall/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

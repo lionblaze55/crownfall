@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Crownfall</title>
+<meta name="description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta name="theme-color" content="#1b1830">
+<meta property="og:title" content="Privacy · Crownfall">
+<meta property="og:description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/crownfall/assets/shots/card.webp">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30"><span>Crownfall</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="index.html#features">Features</a>
+      <a href="play/index.html">Play</a>
+      <a href="wiki/index.html">Wiki</a>
+      <a href="changelog.html">Changelog</a>
+      <a href="download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/crownfall" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+<section class="wrap narrow prose-page"><div class="prose"><h1 id="privacy">Privacy<a class="headerlink" href="#privacy" title="Permanent link">#</a></h1>
+<p>Crownfall doesn't collect anything about you.</p>
+<ul>
+<li>Your progress, decks and settings are saved on your phone (or in your browser) and nowhere else. If
+  Android's own backup is on, it may include them.</li>
+<li>Room codes use PeerJS's free public server (0.peerjs.com) to introduce the two devices, and Google's and
+  Cloudflare's STUN servers so they can find each other's address. They see your network address, as any
+  server you connect to does. The battle itself goes directly between the two devices, or, encrypted, through one of
+  PeerJS's relay servers if your networks don't allow a direct connection. Your player name and
+  deck are sent only to the person you're playing.</li>
+<li>Local Wi-Fi games stay on your Wi-Fi.</li>
+<li>The app asks GitHub for the latest release to check for updates. You can turn that off in Settings.</li>
+<li>There are no ads, analytics, accounts or crash reporters.</li>
+</ul>
+<p>This website is hosted on GitHub Pages. GitHub may log visits as described in its own privacy statement. The
+download button asks the GitHub API for the latest release from your browser.</p></div></section>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Crownfall is free software under the <a href="https://github.com/lionblaze55/crownfall/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/crownfall">Source</a> · <a href="https://github.com/lionblaze55/crownfall/issues">Report a bug</a> · <a href="privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="assets/site.js" defer></script>
+</body>
+</html>
