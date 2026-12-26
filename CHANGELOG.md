@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.9.0
+
+- **Six new cards, each with a new ability.** Pavisers carry shields that soak whole hits. The Rimecaster slows what it
+  hits. The Stormcaller's lightning jumps between three enemies. The Sunlance's beam burns hotter the longer it stays on
+  one target. The Lantern Sister heals troops near her. War Drums make your troops faster for six seconds.
+- **Levels.** Every match gives XP, in multiplayer, skirmishes, custom battles and the campaign, win or lose. Every level
+  unlocks two more cards, so a new player has most of them after an evening.
+- **A tutorial.** The first campaign stage now walks you through playing a troop, defending and casting a spell.
+- **Match length.** Multiplayer and custom battles can last 1, 2, 3, 5 or 8 minutes.
+- **A match menu with Forfeit.** The top-left button is now a menu in every match, including against a friend. Forfeit
+  asks for a second tap.
+- A Cheats box in Settings for secret codes.
+
 ## 1.8.1
 
 - **Invite links.** Creating a room gives you a link to send. It opens the game in a browser and joins your room.

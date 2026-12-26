@@ -34,12 +34,46 @@ const Sim = (() => {
     spear: 13,
     hexbolt: 11,
     mbomb: 5,
+    rime: 11,
+    lumen: 12,
   };
+  // Switches the arena to S's lane layout. BR and BRW are shared with the renderer and the AI, so every way
+  // into the simulation calls this first.
+  function useLanes(S) {
+    const n = (S && S.lanes) || 2,
+      set = LANE_SETS[n] || LANE_SETS[2];
+    if (BR.length !== set.x.length || BR[0] !== set.x[0]) {
+      BR.length = 0;
+      for (const x of set.x) BR.push(x);
+    }
+    BRW = set.bw;
+  }
+  // The bridge nearest to x. When two are equally near, each player keeps to their left.
+  function nearBridge(x, owner) {
+    let best = BR[0],
+      bd = 1e9;
+    for (let i = 0; i < BR.length; i++) {
+      const k = owner === 1 ? BR.length - 1 - i : i,
+        d = Math.abs(x - BR[k]);
+      if (d < bd - 1e-9) {
+        bd = d;
+        best = BR[k];
+      }
+    }
+    return best;
+  }
+  // Which lane x belongs to.
+  function laneOf(x) {
+    return BR.indexOf(nearBridge(x, 0));
+  }
 
-  // Where a tower stands. w: 0 left, 1 right, 2 king.
+  // Where a tower stands. w: the lane, counted from the left; anything past the last lane is the king.
+  // A tower in the middle lane stands a little forward, clear of the king behind it.
   function towerPos(owner, w) {
-    const yb = w === 2 ? 29.0 : 25.5;
-    const x = w === 2 ? 9 : w === 0 ? 3.5 : 14.5;
+    const king = w >= BR.length || w < 0,
+      x = king ? 9 : BR[w],
+      off = Math.abs(x - 9);
+    const yb = king ? 29.0 : off < 0.1 ? 24.0 : off < 3 ? 24.5 : 25.5;
     return { x, y: owner === 0 ? yb : AH - yb };
   }
   // Seeded random number in 0..1 (xorshift). Its state lives in S, so both players get the same sequence.
@@ -52,11 +86,18 @@ const Sim = (() => {
     return S.rng / 4294967296;
   }
   // New match. o: seed, decks [2], names [2], mods (health and damage multipliers per player), erate (mana rate), startE
-  // (starting mana), rules (the campaign stage's special rules, see docs/Modding.md).
+  // (starting mana), lanes (1 to 4), len (seconds of normal time), rules (the campaign stage's special rules, see
+  // docs/Modding.md).
   function create(o) {
     const er = +o.erate > 0 ? +o.erate : 1,
-      se = o.startE >= 0 ? +o.startE : 5;
+      se = o.startE >= 0 ? +o.startE : 5,
+      lanes = LANE_SETS[o.lanes] ? +o.lanes : 2,
+      len = +o.len >= 30 && +o.len <= 1200 ? Math.round(+o.len) : REG_T / TICK;
     const S = {
+      lanes,
+      regT: len * TICK,
+      x2T: Math.round((len * 2) / 3) * TICK,
+      otT: Math.min(60, Math.round(len / 2)) * TICK,
       erate: er,
       rules: o.rules || null,
       tick: 0,
@@ -73,6 +114,7 @@ const Sim = (() => {
       ot: false,
       players: [],
     };
+    useLanes(S);
     for (let p = 0; p < 2; p++) {
       const deck = o.decks[p].slice(0, 8);
       for (let i = deck.length - 1; i > 0; i--) {
@@ -95,14 +137,14 @@ const Sim = (() => {
         name: (o.names && o.names[p]) || 'Player ' + (p + 1),
         spent: 0,
       });
-      for (let w = 0; w < 3; w++) {
+      for (let w = 0; w <= lanes; w++) {
         const pos = towerPos(p, w),
-          st = w === 2 ? TW.king : TW.princess;
-        const hp = Math.round(st.hp * mul.hp * ((o.rules && o.rules.towerHp && o.rules.towerHp[p]) || 1));
+          st = w === lanes ? TW.king : TW.princess;
+        const hp = Math.round(st.hp * mul.hp * LANE_SETS[lanes].hp * ((o.rules && o.rules.towerHp && o.rules.towerHp[p]) || 1));
         S.ents.push({
           id: S.nid++,
           k: 'tower',
-          king: w === 2,
+          king: w === lanes,
           lane: w,
           owner: p,
           x: pos.x,
@@ -121,6 +163,9 @@ const Sim = (() => {
           mass: 1e9,
           frz: 0,
           stun: 0,
+          slow: 0,
+          rage: 0,
+          shield: 0,
           last: -99,
           hitT: -99,
           fx: 0,
@@ -156,15 +201,15 @@ const Sim = (() => {
   function canDeploy(S, p, id, x, y) {
     const d = CARDS[id];
     if (!d) return false;
+    useLanes(S);
     if (x < 0.5 || x > AW - 0.5 || y < 0.5 || y > AH - 0.5) return false;
     if (d.type === 'spell') return true;
     if (y > RY0 && y < RY1) return false;
     if (inTowerFoot(S, x, y)) return false;
     const ly = p === 0 ? y : AH - y; // local y (own side is ly >= 17)
     if (ly >= RY1) return true;
-    // pocket: enemy princess tower on that side destroyed
-    const lane = x < 9 ? 0 : 1;
-    if (ly >= 11 && !towerAlive(S, 1 - p, lane)) return true;
+    // pocket: the enemy tower of that lane is destroyed
+    if (ly >= 11 && !towerAlive(S, 1 - p, laneOf(x))) return true;
     return false;
   }
 
@@ -205,6 +250,11 @@ const Sim = (() => {
       lock: false,
       frz: 0,
       stun: 0,
+      slow: 0, // ticks of slowed movement and attacks left
+      rage: 0, // ticks of faster movement and attacks left
+      shield: d.shield ? Math.round(d.shield * m.hp) : 0, // soaks damage before health does
+      ramp: 0, // ticks spent on the same target, for attacks that grow stronger
+      healT: d.healEvery ? Math.round(d.healEvery * TICK) : 0,
       chD: 0,
       chg: false,
       last: -99,
@@ -293,8 +343,17 @@ const Sim = (() => {
   // Takes health off an entity. Dead ones are removed at the end of the tick, in step().
   function hurt(S, e, amt) {
     if (e.hp <= 0 || amt <= 0) return;
-    e.hp -= amt;
     e.hitT = S.tick;
+    // a shield takes the whole hit that breaks it; nothing carries over to health
+    if (e.shield > 0) {
+      e.shield -= amt;
+      if (e.shield <= 0) {
+        e.shield = 0;
+        S.ev.push({ e: 'shieldbreak', id: e.id, x: e.x, y: e.y });
+      }
+      return;
+    }
+    e.hp -= amt;
     if (e.k === 'tower' && e.king) wake(S, e.owner);
   }
   // Can something with this targeting hit e? 'g' ground, 'ag' air and ground, 'b' buildings and towers.
@@ -303,17 +362,30 @@ const Sim = (() => {
     if (tg === 'g' && e.air) return false;
     return true;
   }
-  // Heals a player's troops and buildings (not towers) in a circle.
+  // Heals a player's troops and buildings (not towers) in a circle. Returns how many it healed.
   function heal(S, owner, x, y, rad, amt) {
+    let n = 0;
     for (const e of S.ents) {
       if (e.owner !== owner || e.hp <= 0 || e.k === 'tower') continue;
       const dx = e.x - x,
         dy = e.y - y;
       if (dx * dx + dy * dy > (rad + e.r * 0.6) * (rad + e.r * 0.6)) continue;
+      if (e.hp < e.maxHp) n++;
       e.hp = Math.min(e.maxHp, e.hp + amt);
     }
+    return n;
   }
-  // Area damage. o: {tg, tmul, stun, frz, knock}
+  // Speeds up a player's troops and buildings in a circle for a number of ticks.
+  function enrage(S, owner, x, y, rad, ticks) {
+    for (const e of S.ents) {
+      if (e.owner !== owner || e.hp <= 0 || e.k === 'tower') continue;
+      const dx = e.x - x,
+        dy = e.y - y;
+      if (dx * dx + dy * dy > (rad + e.r * 0.6) * (rad + e.r * 0.6)) continue;
+      if (e.rage < ticks) e.rage = ticks;
+    }
+  }
+  // Area damage. o: {tg, tmul, stun, frz, slow, knock}
   function area(S, owner, x, y, rad, dmg, o) {
     for (const e of S.ents) {
       if (e.owner === owner || e.hp <= 0) continue;
@@ -323,6 +395,7 @@ const Sim = (() => {
         d = Math.sqrt(dx * dx + dy * dy);
       if (d > rad + e.r * 0.6) continue;
       hurt(S, e, e.k === 'tower' ? dmg * (o.tmul || 1) : dmg);
+      if (o.slow && e.slow < o.slow) e.slow = o.slow;
       if (o.stun && e.k !== 'tower') {
         e.stun = Math.max(e.stun, o.stun);
         e.wind = 0;
@@ -375,14 +448,26 @@ const Sim = (() => {
   // on its own half a troop sticks to the lane (bridge) of the half it stands on, like the player expects
   function laneBridge(u) {
     if (sideOf(u.y) !== u.owner) return -1;
-    return u.x < 9 ? BR[0] : u.x > 9 ? BR[1] : u.owner === 0 ? BR[0] : BR[1];
+    return nearBridge(u.x, u.owner);
+  }
+  // The bridge that gives the shortest walk from u to t.
+  function bestBridge(u, t) {
+    let best = BR[0],
+      bd = 1e9;
+    for (let i = 0; i < BR.length; i++) {
+      const d = viaBridge(u, t, BR[i]);
+      if (d < bd) {
+        bd = d;
+        best = BR[i];
+      }
+    }
+    return best;
   }
   // Walking distance, over a bridge if needed.
   function pathDist(u, t) {
     if (!crosses(u, t)) return dist(u, t);
     const lb = laneBridge(u);
-    if (lb >= 0) return viaBridge(u, t, lb);
-    return Math.min(viaBridge(u, t, BR[0]), viaBridge(u, t, BR[1]));
+    return viaBridge(u, t, lb >= 0 ? lb : bestBridge(u, t));
   }
   // What u should go for: the nearest thing in sight it can hit, otherwise the closest enemy tower on foot.
   function findTarget(S, u) {
@@ -421,15 +506,10 @@ const Sim = (() => {
     const us = sideOf(u.y),
       up = t.y < u.y;
     let bx;
-    if (us === 2) bx = Math.abs(u.x - BR[0]) < Math.abs(u.x - BR[1]) ? BR[0] : BR[1];
+    if (us === 2) bx = nearBridge(u.x, 0);
     else {
       const lb = laneBridge(u);
-      if (lb >= 0) bx = lb;
-      else {
-        const a = viaBridge(u, t, BR[0]),
-          b = viaBridge(u, t, BR[1]);
-        bx = a <= b ? BR[0] : BR[1];
-      }
+      bx = lb >= 0 ? lb : bestBridge(u, t);
     }
     const exitY = up ? RY0 - 0.7 : RY1 + 0.7;
     if (us === 2) return { x: bx, y: exitY };
@@ -486,10 +566,10 @@ const Sim = (() => {
     if (u.air || u.k !== 'troop') return;
     if (u.card === 'boar' && !force) return;
     if (u.y <= RY0 || u.y >= RY1) return;
-    const b = Math.abs(u.x - BR[0]) < Math.abs(u.x - BR[1]) ? BR[0] : BR[1];
-    const lim = 1.0 - u.r * 0.6;
+    const b = nearBridge(u.x, 0);
+    const lim = Math.max(0.2, BRW - u.r * 0.6);
     if (Math.abs(u.x - b) <= lim) return;
-    if (Math.abs(u.x - b) < 1.6) {
+    if (Math.abs(u.x - b) < BRW + 0.6) {
       u.x = u.x < b ? b - lim : b + lim;
       return;
     }
@@ -515,8 +595,34 @@ const Sim = (() => {
       tg,
       d0: Math.max(0.1, dist(u, t)),
       from: u.id,
+      slow: u.card && UNITS[u.card].slow ? Math.round(UNITS[u.card].slow * TICK) : 0,
     });
     S.ev.push({ e: 'shoot', id: u.id, kind, x: u.x, y: u.y });
+  }
+  // Lightning that jumps from the target to the nearest enemies, one after another.
+  function chainHit(S, u, t, dmg, d) {
+    const hit = [t],
+      pts = [[t.x, t.y, t.air ? 1 : 0]];
+    hurt(S, t, dmg);
+    let last = t;
+    while (hit.length < d.chain) {
+      let best = null,
+        bd = 1e9;
+      for (const e of S.ents) {
+        if (e.owner === u.owner || e.hp <= 0 || hit.indexOf(e) >= 0 || !canHit(u.tg, e)) continue;
+        const dd = dist(last, e) - e.r;
+        if (dd <= d.chainRng && dd < bd) {
+          bd = dd;
+          best = e;
+        }
+      }
+      if (!best) break;
+      hurt(S, best, dmg);
+      hit.push(best);
+      pts.push([best.x, best.y, best.air ? 1 : 0]);
+      last = best;
+    }
+    S.ev.push({ e: 'chain', id: u.id, x: u.x, y: u.y, pts });
   }
 
   // The moment an attack lands or a shot leaves.
@@ -559,6 +665,13 @@ const Sim = (() => {
       else hurt(S, t, dmg);
       S.ev.push({ e: 'melee', id: u.id, tid: t.id, x: t.x, y: t.y, big: true, kami: u.card });
       u.hp = 0;
+    } else if (UNITS[u.card] && UNITS[u.card].ramp) {
+      // a beam that grows hotter the longer it stays on one target
+      const st = u.ramp < 2 * TICK ? 0 : u.ramp < 4 * TICK ? 1 : 2;
+      hurt(S, t, dmg * UNITS[u.card].ramp[st]);
+      S.ev.push({ e: 'beam', id: u.id, tid: t.id, x: t.x, y: t.y, st });
+    } else if (UNITS[u.card] && UNITS[u.card].chain) {
+      chainHit(S, u, t, dmg, UNITS[u.card]);
     } else if (u.proj) {
       spawnProj(S, u, t, dmg, u.proj, u.splash, u.tg === 'b' ? 'ag' : u.tg);
     } else if (CARDS[u.card] && CARDS[u.card].spin) {
@@ -572,16 +685,26 @@ const Sim = (() => {
 
   // shared attack-state machine for anything with a target in range
   function attackTick(S, u, t) {
-    if (u.cd > 0) u.cd--;
-    if (u.wind > 0) {
-      u.wind--;
-      if (u.wind === 0) {
-        doHit(S, u, t);
-        u.cd = Math.max(0, u.hsT - u.windT);
+    for (let n = tempo(S, u); n > 0; n--) {
+      if (u.cd > 0) u.cd--;
+      if (u.wind > 0) {
+        u.wind--;
+        if (u.wind === 0) {
+          doHit(S, u, t);
+          u.cd = Math.max(0, u.hsT - u.windT);
+        }
+      } else if (u.cd <= 0) {
+        u.wind = u.windT;
       }
-    } else if (u.cd <= 0) {
-      u.wind = u.windT;
     }
+  }
+  // How many attack steps u takes this tick: normally 1; every third tick a raged unit takes 2 and a slowed
+  // one takes none. Whole steps keep the arithmetic exact on every phone.
+  function tempo(S, u) {
+    const fast = u.rage > 0,
+      slow = u.slow > 0;
+    if (fast === slow || (S.tick + u.id) % 3) return 1;
+    return fast ? 2 : 0;
   }
 
   // One tick of a tower: pick the nearest target in range and shoot. Towers have no wind-up.
@@ -619,7 +742,7 @@ const Sim = (() => {
       return;
     }
     // towers: no windup
-    if (u.cd > 0) u.cd--;
+    if (u.cd > 0 && tempo(S, u)) u.cd--;
     u.fx = t.x - u.x;
     u.fy = t.y - u.y;
     if (u.cd <= 0) {
@@ -643,11 +766,13 @@ const Sim = (() => {
     }
     if (u.frz > 0) {
       u.frz--;
+      u.ramp = 0;
       return;
     }
     if (u.stun > 0) {
       u.stun--;
       u.wind = 0;
+      u.ramp = 0;
       return;
     }
     const d = UNITS[u.card];
@@ -687,12 +812,14 @@ const Sim = (() => {
       }
       if (t && t.id !== u.tgt) u.wind = 0;
     }
+    if (!t || t.id !== u.tgt) u.ramp = 0;
     u.tgt = t ? t.id : 0;
     if (!t) {
       if (u.cd > 0) u.cd--;
       u.wind = 0;
       return;
     }
+    u.ramp++;
     u.fx = t.x - u.x;
     u.fy = t.y - u.y;
     attackTick(S, u, t);
@@ -727,6 +854,12 @@ const Sim = (() => {
       }
       S.ev.push({ e: 'summon', id: u.id, x: u.x, y: u.y, ids });
     }
+    if (u.healT && --u.healT <= 0) {
+      const d = UNITS[u.card];
+      u.healT = Math.round(d.healEvery * TICK);
+      if (heal(S, u.owner, u.x, u.y, d.healRad, Math.round(d.healAmt * S.players[u.owner].mul.dmg)))
+        S.ev.push({ e: 'healpulse', id: u.id, x: u.x, y: u.y, rad: d.healRad });
+    }
     let t = (u.tgt && idx.get(u.tgt)) || null;
     if (t && t.hp <= 0) t = null;
     const attacking = t && u.lock && inRange(u, t);
@@ -757,6 +890,8 @@ const Sim = (() => {
     if (d < 1e-6) return;
     const spd = u.spd * (u.chg ? 2 : 1);
     let mv = spd * DT;
+    if (u.rage > 0) mv *= 1.35;
+    if (u.slow > 0) mv *= 0.65;
     if (wp === t) {
       const need = d - (u.r + t.r + u.rng) + 0.02;
       if (need < mv) mv = Math.max(0, need);
@@ -811,8 +946,11 @@ const Sim = (() => {
   }
   // A projectile lands: splash or a single hit.
   function impact(S, pr, t) {
-    if (pr.splash) area(S, pr.owner, pr.tx, pr.ty, pr.splash, pr.dmg, { tg: pr.tg });
-    else if (t && t.hp > 0) hurt(S, t, pr.dmg);
+    if (pr.splash) area(S, pr.owner, pr.tx, pr.ty, pr.splash, pr.dmg, { tg: pr.tg, slow: pr.slow });
+    else if (t && t.hp > 0) {
+      hurt(S, t, pr.dmg);
+      if (pr.slow && t.slow < pr.slow) t.slow = pr.slow;
+    }
     S.ev.push({ e: 'impact', kind: pr.kind, x: pr.tx, y: pr.ty, tid: t ? t.id : 0, air: t ? t.air : false });
   }
 
@@ -826,6 +964,7 @@ const Sim = (() => {
       return false;
     }
     if (d.heal) heal(S, sp.owner, sp.x, sp.y, d.rad, Math.round(d.heal * S.players[sp.owner].mul.dmg));
+    else if (d.rage) enrage(S, sp.owner, sp.x, sp.y, d.rad, Math.round(d.rage * TICK));
     else
       area(S, sp.owner, sp.x, sp.y, d.rad, d.dmg, {
         tg: 'ag',
@@ -931,7 +1070,7 @@ const Sim = (() => {
       S.ruins.push({ owner: e.owner, lane: e.lane, x: e.x, y: e.y, king: e.king, t: S.tick });
       const other = 1 - e.owner;
       if (e.king) {
-        S.players[other].crowns = 3;
+        S.players[other].crowns = S.lanes + 1;
       } else {
         S.players[other].crowns++;
         wake(S, e.owner);
@@ -982,11 +1121,12 @@ const Sim = (() => {
   // Advances the match by one tick with the commands for that tick. The order in here matters for determinism.
   function step(S, cmds) {
     if (S.over) return;
+    useLanes(S);
     if (cmds && cmds.length) {
       const cs = cmds.slice().sort((a, b) => a.p - b.p || (a.s || 0) - (b.s || 0));
       for (const c of cs) apply(S, c.p, c);
     }
-    const rate = S.ot ? 3 : S.tick >= X2_T ? 2 : 1;
+    const rate = S.ot ? 3 : S.tick >= S.x2T ? 2 : 1;
     const add = rate * (S.erate || 1),
       pe = S.rules && S.rules.erate;
     for (let pi = 0; pi < S.players.length; pi++) {
@@ -1013,6 +1153,8 @@ const Sim = (() => {
     const list = S.ents.slice();
     for (const u of list) {
       if (u.hp <= 0) continue;
+      if (u.rage > 0) u.rage--;
+      if (u.slow > 0) u.slow--;
       if (u.k === 'tower') updTower(S, u, idx);
       else if (u.k === 'bld') updBuilding(S, u, idx);
       else updTroop(S, u, idx);
@@ -1034,16 +1176,17 @@ const Sim = (() => {
     const c0 = S.players[0].crowns,
       c1 = S.players[1].crowns;
     S.tick++;
-    if (c0 >= 3 || c1 >= 3) {
-      end(S, c0 >= 3 ? 0 : 1, 'king');
+    const all = S.lanes + 1; // every tower: only a fallen king gives that many crowns
+    if (c0 >= all || c1 >= all) {
+      end(S, c0 >= all ? 0 : 1, 'king');
       return;
     }
     if (S.ot && c0 !== c1) {
       end(S, c0 > c1 ? 0 : 1, 'sudden');
       return;
     }
-    if (S.tick === X2_T) S.ev.push({ e: 'x2' });
-    if (S.tick === REG_T) {
+    if (S.tick === S.x2T) S.ev.push({ e: 'x2' });
+    if (S.tick === S.regT) {
       if (c0 !== c1) {
         end(S, c0 > c1 ? 0 : 1, 'time');
         return;
@@ -1051,7 +1194,7 @@ const Sim = (() => {
       S.ot = true;
       S.ev.push({ e: 'ot' });
     }
-    if (S.tick >= REG_T + OT_T) {
+    if (S.tick >= S.regT + S.otT) {
       // tiebreaker: lowest tower hp loses
       const low = [1e9, 1e9];
       for (const e of S.ents) if (e.k === 'tower') low[e.owner] = Math.min(low[e.owner], e.hp);
@@ -1062,8 +1205,12 @@ const Sim = (() => {
 
   // Seconds left on the clock.
   function timeLeft(S) {
-    if (S.ot) return Math.max(0, (REG_T + OT_T - S.tick) / TICK);
-    return Math.max(0, (REG_T - S.tick) / TICK);
+    if (S.ot) return Math.max(0, (S.regT + S.otT - S.tick) / TICK);
+    return Math.max(0, (S.regT - S.tick) / TICK);
+  }
+  // The mana multiplier of the clock right now: 1, 2 in the last third, 3 in overtime.
+  function manaRate(S) {
+    return S.ot ? 3 : S.tick >= S.x2T ? 2 : 1;
   }
   // Short fingerprint of the state, to notice when two phones have drifted apart.
   function hash(S) {
@@ -1086,7 +1233,7 @@ const Sim = (() => {
     mix(S.projs.length);
     for (const e of S.ents) {
       mix(e.id);
-      mix(Math.round(e.hp * 10));
+      mix(Math.round(e.hp * 10) + (e.shield | 0));
       mix(Math.round(e.x * 1000));
       mix(Math.round(e.y * 1000));
     }
@@ -1104,8 +1251,26 @@ const Sim = (() => {
   function restore(str) {
     const S = JSON.parse(str);
     S.ev = [];
+    useLanes(S);
     return S;
   }
 
-  return { create, step, canDeploy, timeLeft, hash, serialize, restore, towerPos, TW, sideOf, towerAlive, inTowerFoot };
+  return {
+    create,
+    step,
+    canDeploy,
+    timeLeft,
+    manaRate,
+    hash,
+    serialize,
+    restore,
+    towerPos,
+    useLanes,
+    laneOf,
+    nearBridge,
+    TW,
+    sideOf,
+    towerAlive,
+    inTowerFoot,
+  };
 })();

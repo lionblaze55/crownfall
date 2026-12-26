@@ -29,6 +29,25 @@ STAGES.push(
   { act: 3, name: 'The Hollow King', title: 'Throne of the Eclipse', theme: 'eclipse', deck: ['colossus', 'hexwitch', 'ramcrew', 'whelp', 'blight', 'freeze', 'gargoyle', 'mortar'], ai: { think: 0.3, react: 0.22, err: 0.0, aggro: 6.6, jitter: 0.12, smart: 1 }, mul: { hp: 1.04, dmg: 1.04 }, rules: { storm: 10, erate: [1, 1.1], towerHp: [1, 1.25], startE: [7, 5] }, reward: [], av: { kind: 'hollow', skin: '#3a3354', hair: '#1a1622', helm: 'crown', beard: false, coat: '#16122a', eyes: 'void' }, quote: 'Seven shards. One crown. No sun.', taunts: ['Kneel.', 'DARK.', 'Hm.', 'Impossible.'] },
 );
 
+STAGES[0].len = 240; // the tutorial takes its time
+// The cards added in 1.9 are won from the champions who suit them.
+for (const [i, card] of [
+  [7, 'rimecaster'],
+  [8, 'sunlance'],
+  [9, 'pavisers'],
+  [15, 'sister'],
+  [19, 'wardrums'],
+  [24, 'stormcaller'],
+])
+  STAGES[i].reward.push(card);
+// The order cards unlock in as you level up: the campaign's reward order, then anything left over.
+const UNLOCK_ORDER = [];
+for (const st of STAGES)
+  for (const c of st.reward) if (UNLOCK_ORDER.indexOf(c) < 0 && START_CARDS.indexOf(c) < 0) UNLOCK_ORDER.push(c);
+for (const c of CARD_IDS) if (UNLOCK_ORDER.indexOf(c) < 0 && START_CARDS.indexOf(c) < 0) UNLOCK_ORDER.push(c);
+const XP_LEVEL = 100, // experience per level
+  LEVEL_CARDS = 2; // cards unlocked by each new level
+
 // --- regions of the realm: every arena belongs to one
 // prettier-ignore
 const REGIONS = [

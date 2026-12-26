@@ -62,6 +62,79 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     await p.context().close();
   });
 
+  await part('tutorial', async () => {
+    const p = await open('tutorial');
+    await p.click('#bCampaign');
+    await p.locator('.stage').nth(1).click();
+    await p.click('#mGo');
+    while (!(await p.evaluate(() => Battle.active()))) {
+      await p.click('#stSkip').catch(() => {});
+      await sleep(200);
+    }
+    await until(p, () => document.querySelector('#tut.on'));
+    check(await p.evaluate(() => Battle.paused), 'tutorial: the first stage opens with a panel and waits');
+    for (let i = 0; i < 3; i++) await p.click('#tutNext');
+    const asks = await p.evaluate(() => UI.tut.step === 3 && !Battle.paused && document.querySelector('#tutHand.on') !== null);
+    check(asks, 'tutorial: it asks for a card to be played');
+    await p.evaluate(() => Battle.ff(200));
+    check(await p.evaluate(() => Battle.S.players[1].spent === 0), 'tutorial: the opponent waits meanwhile');
+    await p.screenshot({ path: path.join(OUT, 'tutorial.png') });
+    await p.click('#tutSkip');
+    await p.evaluate(() => Battle.ff(1500));
+    check(
+      await p.evaluate(() => Battle.S.players[1].spent > 0 && !document.querySelector('#tut.on')),
+      'tutorial: afterwards the opponent fights back',
+    );
+    await p.context().close();
+  });
+
+  await part('progress', async () => {
+    const p = await open('progress', { save: { xp: 90 } });
+    await p.click('#bSkirm');
+    await until(p, () => Battle.active());
+    await p.evaluate(prof => {
+      Battle.setAi2(prof);
+      Battle.ff(6000);
+    }, AUTO);
+    await until(p, () => document.querySelector('#end.on'));
+    const after = await p.evaluate(() => [
+      Save.d.xp,
+      UI.level(),
+      Save.d.unlocked.length,
+      !!document.querySelector('#end .xpline'),
+    ]);
+    check(after[0] > 90 && after[3], 'progress: a skirmish gives XP, win or lose');
+    check(after[1] === 2 && after[2] === 10, `progress: a new level unlocks two cards (level ${after[1]}, ${after[2]} cards)`);
+    await p.screenshot({ path: path.join(OUT, 'xp.png') });
+    await p.context().close();
+
+    const q = await open('cheats', { save: { xp: 250, beaten: 4 } });
+    await q.click('#bSettings');
+    const code = async text => {
+      if (!(await q.locator('#chIn').isVisible())) await q.click('#bCheats');
+      await q.fill('#chIn', text);
+      await q.press('#chIn', 'Enter');
+      return q.evaluate(() => [Save.d.unlocked.length, Save.d.xp, Save.d.beaten, CARD_IDS.length]);
+    };
+    const wrong = await code('letmein');
+    check(wrong[0] === 8 && (await q.locator('#chIn').isVisible()), 'cheats: a wrong code does nothing');
+    const all = await code('unlockall');
+    check(all[0] === all[3] && all[1] === 250, `cheats: unlockall unlocks all ${all[3]} cards`);
+    const none = await code('resetall');
+    check(none[0] === 8 && none[1] === 0 && none[2] === 0, 'cheats: resetall goes back to 0 XP and the starter cards');
+    await q.context().close();
+  });
+
+  await part('match length', async () => {
+    const p = await open('match length');
+    await p.click('#bPlay');
+    await p.locator('#cLen button', { hasText: '1 min' }).click();
+    await p.click('#bCustomGo');
+    await until(p, () => Battle.active());
+    check(await p.evaluate(() => Battle.S.regT === 60 * TICK), 'match length: a custom battle can last one minute');
+    await p.context().close();
+  });
+
   await part('arenas', async () => {
     const p = await open('arenas');
     const themes = await p.evaluate(() => Object.keys(THEMES));
@@ -135,7 +208,7 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
 
   await part('room codes', async () => {
     const query = `?sig=127.0.0.1:${SIGNAL}`;
-    const a = await open('host', { query }),
+    const a = await open('host', { query, save: { netRules: { len: 300 } } }),
       b = await open('guest', { query });
     await a.click('#bFriend');
     await a.click('#bHost');
@@ -145,6 +218,17 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     await b.fill('#joinCode', code);
     await b.click('#bJoin');
     await compare('room code', a, b);
+    const lengths = await Promise.all([a, b].map(p => p.evaluate(() => Battle.S.regT / TICK)));
+    check(lengths.join() === '300,300', 'room code: both play the match length the host picked');
+    // the menu button forfeits, after a second tap. (A match given up in the first 45 seconds gives no XP.)
+    await until(b, () => Battle.S.tick > 46 * TICK, null, 60000);
+    await b.evaluate(() => UI.pause());
+    await b.click('#pQuit');
+    check(await b.evaluate(() => !Battle.S.over), 'room code: one tap on Forfeit only asks again');
+    await b.click('#pQuit');
+    for (const p of [a, b]) await until(p, () => document.querySelector('#end.on'));
+    const xp = await Promise.all([a, b].map(p => p.evaluate(() => Save.d.xp)));
+    check(xp[0] === 100 && xp[1] === 60, `room code: forfeiting ends it for both, and both get XP (${xp})`);
     await a.context().close();
     await b.context().close();
   });

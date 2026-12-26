@@ -524,13 +524,13 @@ const Paint = (() => {
     for (const bx of BR) {
       lane(bx, 6.5, bx, 25.5, 1.5);
     }
-    lane(3.5, 6.2, 14.5, 6.2, 0.9);
-    lane(3.5, 25.8, 14.5, 25.8, 0.9);
+    lane(BR[0], 6.2, BR[BR.length - 1], 6.2, 0.9);
+    lane(BR[0], 25.8, BR[BR.length - 1], 25.8, 0.9);
     // cobblestone plazas under towers
     for (const p of [0, 1])
-      for (let w = 0; w < 3; w++) {
+      for (let w = 0; w <= BR.length; w++) {
         const t = towerPos(p, w),
-          h = w === 2 ? 2.4 : 1.9;
+          h = w === BR.length ? 2.4 : 1.9;
         x.fillStyle = 'rgba(40,30,20,0.25)';
         x.beginPath();
         x.roundRect(X(t.x - h) + 4, Y(t.y - h) + 6, h * 2 * tp, h * 2 * tp, 18);
@@ -779,15 +779,18 @@ Paint.arenaLP = (T, towerPos, mood) => {
       tri(R[k], R[k + 1], L[k + 1], sh(path, -0.03));
     }
   };
-  for (const bx of BR) lane(bx, 6.5, bx, 25.5, 0.72);
-  lane(3.5, 6.3, 14.5, 6.3, 0.42);
-  lane(3.5, 25.7, 14.5, 25.7, 0.42);
+  // a road down every lane, one along each row of towers, and with a single lane a short one up to each castle
+  for (const bx of BR) lane(bx, towerPos(1, BR.indexOf(bx)).y, bx, towerPos(0, BR.indexOf(bx)).y, 0.72 * Math.min(1.35, BRW));
+  if (BR.length > 1) {
+    lane(BR[0], 6.3, BR[BR.length - 1], 6.3, 0.42);
+    lane(BR[0], 25.7, BR[BR.length - 1], 25.7, 0.42);
+  }
   // 4. stone plinths under towers (hex for princess, square for king) with triangle facets
   const stone = T.stone;
   for (const p of [0, 1])
-    for (let w = 0; w < 3; w++) {
+    for (let w = 0; w <= BR.length; w++) {
       const t = towerPos(p, w),
-        king = w === 2,
+        king = w === BR.length,
         R0 = king ? 2.45 : 1.85,
         n = king ? 4 : 6,
         rot = king ? Math.PI / 4 : Math.PI / 6,

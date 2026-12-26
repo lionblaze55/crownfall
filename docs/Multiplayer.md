@@ -26,8 +26,8 @@ This needs the Android app on both phones, but no internet.
 
 ## Match rules
 
-Whoever creates the room sets the mana rate, starting mana and arena at the top of the screen. **Standard** puts them
-back to normal. Everyone plays with their own deck and the same tower and troop strength.
+Whoever creates the room sets the match length (1, 2, 3, 5 or 8 minutes), mana rate, starting mana and arena at the top
+of the screen. **Standard** puts them back to normal. Everyone plays with their own deck and the same tower and troop strength.
 
 ## When the connection is slow
 

@@ -8,7 +8,7 @@ opponent before the three minutes are up.
 
 - [Getting started](Getting-started.md): installing and the first battle
 - [How to play](How-to-play.md): the rules, and a few tips
-- [Cards](Cards.md): all 34 of them
+- [Cards](Cards.md): all 40 of them
 - [Campaign](Campaign.md): stages, rewards and special rules
 - [Multiplayer](Multiplayer.md): room codes and local Wi-Fi
 - [Troubleshooting](Troubleshooting.md)

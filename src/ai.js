@@ -29,6 +29,7 @@ class AIPlayer {
   // Called every tick. Returns a command {c: card, x, y}, or null.
   tick(S) {
     if (this.passive || S.over) return null;
+    Sim.useLanes(S);
     for (const ev of S.ev) this.react(S, ev);
     if (--this.timer > 0) return null;
     this.timer = Math.max(3, Math.round(this.prof.think * (0.6 + Math.random() * 0.8) * TICK));
@@ -89,6 +90,17 @@ class AIPlayer {
       }
     }
     return null;
+  }
+  // Which way the middle of the arena is from x: 1, -1, or this opponent's own fixed choice when x is the middle.
+  inward(x) {
+    if (this.side === undefined) this.side = Math.random() < 0.5 ? -1 : 1;
+    return x < 8.9 ? 1 : x > 9.1 ? -1 : this.side;
+  }
+  // An x beside lane x that isn't hidden behind the king tower, for troops that start from the back row.
+  backX(lx) {
+    const x = lx + this.inward(lx) * 1.5;
+    if (x > 6.5 && x < 11.5) return lx < 8.9 ? 6.5 : lx > 9.1 ? 11.5 : 9 + this.side * 3;
+    return x;
   }
   // What one unit is worth in mana: a third of the card's cost for a group of three.
   costShare(e) {
@@ -165,9 +177,26 @@ class AIPlayer {
           return { c: mend.c, x: Math.round(best.c.x * 2) / 2, y: Math.round((best.c.y + (this.p === 0 ? -1 : 1)) * 2) / 2 };
       }
     }
+    // ---- drum up a push that has reached the enemy's side
+    const drums = afford.find(h => h.d.rage);
+    if (drums && Math.random() < this.prof.smart) {
+      const front = mine.filter(u => this.ly(u.y) < 15 && u.rage <= 0);
+      let best = null;
+      for (const c of front) {
+        let v = 0;
+        for (const u of front) {
+          const dx = u.x - c.x,
+            dy = u.y - c.y;
+          if (dx * dx + dy * dy <= 9) v += this.costShare(u);
+        }
+        if (!best || v > best.v) best = { v, c };
+      }
+      if (best && best.v >= 5)
+        return { c: drums.c, x: Math.round(best.c.x * 2) / 2, y: Math.round((best.c.y + (this.p === 0 ? -1 : 1)) * 2) / 2 };
+    }
     // ---- invest in a sap pump when things are calm
     const pump = afford.find(h => h.d.tags.includes('econ'));
-    if (pump && !threats.length && el >= 8 && S.tick < REG_T && this.myTowers(S).length === 3 && Math.random() < 0.6) {
+    if (pump && !threats.length && el >= 8 && S.tick < S.regT && this.myTowers(S).length === S.lanes + 1 && Math.random() < 0.6) {
       return this.place(S, pump.c, 9 + (Math.random() < 0.5 ? -3 : 3), 30.5);
     }
 
@@ -208,23 +237,26 @@ class AIPlayer {
     return null;
   }
 
-  // Which lane to attack: the one with the fallen or weaker tower, otherwise a favourite it sticks to.
+  // Which lane to attack: the one with the weakest tower, otherwise a favourite it sticks to.
   laneChoice(S) {
     const et = this.enemyTowers(S).filter(t => !t.king);
-    if (et.length === 0) return Math.random() < 0.5 ? 0 : 1;
+    if (et.length === 0) return Math.floor(Math.random() * BR.length);
     if (et.length === 1) return et[0].lane;
-    if (Math.abs(et[0].hp - et[1].hp) > 200) return et[0].hp < et[1].hp ? et[0].lane : et[1].lane;
-    if (this.lane === undefined) this.lane = Math.random() < 0.5 ? 0 : 1;
+    const by = et.slice().sort((a, b) => a.hp - b.hp);
+    if (by[1].hp - by[0].hp > 200) return by[0].lane;
+    if (this.lane === undefined || !et.some(t => t.lane === this.lane))
+      this.lane = et[Math.floor(Math.random() * et.length)].lane;
     return this.lane;
   }
   // Starts a push: a siege building, a tower-hunter at the bridge, a tank from the back, or the cheapest troop to cycle
   // cards.
   attack(S, afford, el) {
     const lane = this.laneChoice(S),
-      lx = lane === 0 ? BR[0] : BR[1];
+      lx = BR[lane],
+      inw = this.inward(lx);
     const siege = afford.find(h => h.d.tags.includes('siege'));
     if (siege && Math.random() < 0.35) {
-      const c = this.place(S, siege.c, lx + (lane === 0 ? 1 : -1), 18.5);
+      const c = this.place(S, siege.c, lx + inw, 18.5);
       if (c) return c;
     }
     const wins = afford.filter(h => h.d.tags.includes('win') || h.d.tags.includes('tank'));
@@ -233,9 +265,9 @@ class AIPlayer {
       const d = h.d;
       if (h.c === 'gobdrop') {
         const t = this.enemyTowers(S).find(t => t.lane === lane) || this.enemyTowers(S)[0];
-        if (t) return { c: h.c, x: t.x + (lane === 0 ? 1 : -1), y: this.wy(this.ly(t.y) + 1.5) };
+        if (t) return { c: h.c, x: t.x + inw, y: this.wy(this.ly(t.y) + 1.5) };
       }
-      if (d.tags.includes('tank') && el < 9.5) return this.place(S, h.c, lx + (lane === 0 ? 1.5 : -1.5), 30.5);
+      if (d.tags.includes('tank') && el < 9.5) return this.place(S, h.c, this.backX(lx), 30.5);
       return this.place(S, h.c, lx, 17.5);
     }
     // nothing to push with: cycle cheapest troop at the back
@@ -244,7 +276,7 @@ class AIPlayer {
       const h = tro[0];
       if (h.d.type === 'building' || h.d.tags.includes('econ')) return null;
       if (h.d.tags.includes('ranged')) return this.place(S, h.c, lx, 27.5);
-      return this.place(S, h.c, 9 + (lane === 0 ? -1.5 : 1.5), 30.5);
+      return this.place(S, h.c, this.backX(lx), 30.5);
     }
     return null;
   }
@@ -298,7 +330,7 @@ class AIPlayer {
       let s = 0;
       if (d.tags.includes('econ')) continue;
       if (d.type === 'spell') {
-        if (!d.dmg) continue;
+        if (!d.dmg || d.rage) continue;
         if (Math.random() > this.prof.smart + 0.15) continue;
         const r = this.bestSpell(S, h, threats);
         if (!r) continue;
@@ -323,16 +355,12 @@ class AIPlayer {
       if (d.hp && d.hp * (d.count || 1) < 400 && splashy) s -= 2;
       s += Math.random() * this.prof.err * 4;
       let cmd = null;
-      const lane = lead.x < 9 ? 0 : 1;
-      if (d.type === 'building') cmd = this.place(S, h.c, 9 + (lane === 0 ? -0.5 : 0.5), 21.5);
+      const llx = Sim.nearBridge(lead.x, this.p),
+        linw = this.inward(llx);
+      // a building goes between the lane and the middle, in front of the towers
+      if (d.type === 'building') cmd = this.place(S, h.c, BR.length === 2 ? 9 - linw * 0.5 : llx + linw * 2.5, 21.5);
       else if (d.air) cmd = this.place(S, h.c, lead.x, Math.min(30.5, Math.max(17.5, leadLy + 2)));
-      else if ((d.rng || 0) >= 3)
-        cmd = this.place(
-          S,
-          h.c,
-          (lane === 0 ? BR[0] : BR[1]) + (lane === 0 ? 1.5 : -1.5),
-          Math.min(28.5, Math.max(17.5, leadLy + 5)),
-        );
+      else if ((d.rng || 0) >= 3) cmd = this.place(S, h.c, llx + linw * 1.5, Math.min(28.5, Math.max(17.5, leadLy + 5)));
       else if ((d.count || 1) >= 3 && big > 1300) cmd = this.place(S, h.c, lead.x, Math.min(30.5, Math.max(17.5, leadLy + 1)));
       else cmd = this.place(S, h.c, lead.x, Math.min(30.5, Math.max(17.5, leadLy + (leadLy > 22 ? 1.5 : 3))));
       if (!cmd) continue;

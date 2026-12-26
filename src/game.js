@@ -64,7 +64,8 @@ const Battle = (() => {
     noHud: false,
   };
   let demo = null,
-    auto = null;
+    auto = null,
+    extra = []; // commands the tutorial plays for the opponent
 
   // Starts a battle. o.mode is 'ai' or 'net'; o.me is the side this player controls; o.onEnd gets the result. The other
   // fields go to Sim.create or the HUD.
@@ -80,8 +81,11 @@ const Battle = (() => {
       mods: o.mods,
       erate: o.erate,
       startE: o.startE,
+      lanes: o.lanes,
+      len: o.len,
       rules: o.rules,
     });
+    extra = [];
     R.clear();
     acc = 0;
     paused = false;
@@ -108,7 +112,7 @@ const Battle = (() => {
       pending: [],
       pendingCost: 0,
       toast: null,
-      pausable: mode === 'ai',
+      pausable: true, // the top-left menu button. Its menu pauses a match against the computer, not one against a friend.
       oppAvatar: o.oppAvatar || null,
       oppSub: o.oppSub || '',
       netInfo: '',
@@ -330,6 +334,7 @@ const Battle = (() => {
               cs.push(c);
             }
           }
+          if (extra.length) for (const c of extra.splice(0)) cs.push(c);
           doStep(cs);
           acc -= DT;
           steps++;
@@ -361,8 +366,9 @@ const Battle = (() => {
     if (ev.length) {
       R.onEvents(ev, S);
       sounds(ev);
+      if (opts && opts.onEv) opts.onEv(ev, S);
     }
-    if (S.tick === X2_T) Sound.setIntense(1);
+    if (S.tick === S.x2T) Sound.setIntense(1);
   }
   // Plays the sounds for a batch of events.
   function sounds(ev) {
@@ -456,7 +462,7 @@ const Battle = (() => {
     dg.wy = wy;
     dg.valid = Sim.canDeploy(S, me, dg.card, wx, wy);
   }
-  // Finger down: pause button, pick up a card, or place the card that was tapped before.
+  // Finger down: pause or menu button, pick up a card, or place the card that was tapped before.
   function down(x, y) {
     if (!S || S.over) return;
     if (ui.pausable && hit(R.L.pause, x, y)) {
@@ -598,6 +604,17 @@ const Battle = (() => {
         }
         doStep(cs);
       }
+    },
+    // For the tutorial: stops or wakes the opponent, and plays a card for it.
+    setPassive(v) {
+      if (ai) ai.passive = !!v;
+    },
+    foePlay(c, x, y) {
+      if (!S || mode !== 'ai') return;
+      const P = S.players[1];
+      if (P.hand.indexOf(c) < 0) P.hand[0] = c;
+      P.e = Math.max(P.e, CARDS[c].cost * EU);
+      extra.push({ p: 1, c, x, y });
     },
     setAi2(prof) {
       ai2 = prof ? new AIPlayer(0, prof) : null;

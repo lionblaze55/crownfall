@@ -1,5 +1,8 @@
 # How to play
 
+The first campaign stage is a tutorial: Pip the Squire waits while you try a troop, a defence and a spell, then fights
+back. You can skip it.
+
 ## Winning
 
 Each side has two side towers and a king tower. A side tower is worth one crown. Destroying the king tower wins the
@@ -44,4 +47,16 @@ it's coming back. The small card on the left is the next one.
 
 **Skirmish** is a quick battle against a bot with a random deck, difficulty and arena.
 
-**Custom** lets you set the bot's difficulty and deck, the mana rate (half to triple), the starting mana and the arena.
+**Custom** lets you set the bot's difficulty and deck, the match length (1 to 8 minutes), the mana rate (half to triple),
+the starting mana and the arena. In a shorter or longer match, double mana still takes the last third, and overtime is a
+minute (half a minute in a one-minute match).
+
+## The match menu
+
+The button with three bars at the top left opens the match menu. Against the computer the battle pauses while it's open;
+against a friend it keeps going. **Forfeit match** is in there, and it asks for a second tap so you can't give up by
+accident.
+
+## Levels
+
+Every match gives XP, and every level unlocks two more cards. See [Cards](Cards.md).

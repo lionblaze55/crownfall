@@ -1,6 +1,7 @@
 # Campaign
 
-30 stages in three acts. Beating a stage opens the next one, and most stages in the first two acts give you new cards. You
+30 stages in three acts. The first one, against Pip the Squire, is a tutorial. Beating a stage opens the next one, and
+most stages in the first two acts give you new cards. You
 earn up to three crowns per stage, one for each tower you take, and you can replay stages to improve them.
 
 The map at the top shows where you are. Tap a numbered stage to open it, or scroll down for the list. Tap an act's title to

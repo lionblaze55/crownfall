@@ -857,6 +857,57 @@ const Art = (() => {
           armW: 1.2,
           scale: 1.0,
         };
+      case 'pavisers':
+        return {
+          team: T,
+          skin: '#eebd94',
+          hair: '#4a3020',
+          top: T.main,
+          armor: '#c9d3dc',
+          helm: 'knight',
+          weapon: 'small',
+          scale: 0.86,
+        };
+      case 'sister':
+        return {
+          team: T,
+          skin: '#f7cba6',
+          robe: '#f3ead6',
+          robeTrim: T.main,
+          hood: '#f3ead6',
+          helm: 'hood',
+          weapon: 'staff',
+          hair: '#c98a4a',
+          sleeve: '#f3ead6',
+          scale: 0.95,
+        };
+      case 'rimecaster':
+        return {
+          team: T,
+          skin: '#dfe9f2',
+          robe: '#9fc8e8',
+          robeTrim: '#ffffff',
+          hood: '#6f9cc4',
+          helm: 'pyro',
+          weapon: 'staff',
+          beard: '#eef8ff',
+          hair: '#bfe3ff',
+          sleeve: '#9fc8e8',
+          scale: 0.98,
+        };
+      case 'stormcaller':
+        return {
+          team: T,
+          skin: '#e8b890',
+          robe: '#3d4a66',
+          robeTrim: '#ffe27a',
+          hood: '#2e3850',
+          helm: 'pyro',
+          weapon: 'staff',
+          hair: '#f4f6fa',
+          sleeve: '#3d4a66',
+          scale: 0.98,
+        };
       case 'hexwitch':
         return {
           team: T,
@@ -1089,6 +1140,19 @@ const Art = (() => {
     c.restore();
     Cc(c, 0, -0.42, 0.12, '#55585f');
   }
+  // The Sunlance in the 2D view: a spire with a glowing crystal.
+  function sunlance(c, T, st) {
+    const hot = ['#ffe9a0', '#ffb347', '#ff6a3a'][st.heat || 0];
+    E(c, 0, -0.12, 0.62, 0.36, '#7f8a94');
+    E(c, 0, -0.2, 0.5, 0.28, '#9aa6b0');
+    poly(c, [-0.24, -0.2, 0.24, -0.2, 0.16, -1.0, -0.16, -1.0], '#c4beb1');
+    FR(c, -0.22, -0.5, 0.44, 0.1, 0.02, T.main, false);
+    c.globalAlpha = 0.45;
+    Cc(c, 0, -1.32, 0.36, hot, false);
+    c.globalAlpha = 1;
+    poly(c, [0, -1.62, 0.2, -1.32, 0, -1.02, -0.2, -1.32], hot);
+    poly(c, [0, -1.62, 0.2, -1.32, 0, -1.32], '#fff6d8', false);
+  }
   function tomb(c, T, st) {
     const sh = st.spawnShake || 0;
     c.save();
@@ -1133,6 +1197,9 @@ const Art = (() => {
         break;
       case 'tomb':
         tomb(c, T, st);
+        break;
+      case 'sunlance':
+        sunlance(c, T, st);
         break;
       case 'mortar':
         cannon(c, T, Object.assign({}, st, { yaw: -1.2 }));
@@ -1456,6 +1523,26 @@ const Art = (() => {
       ])
         facetGem(c, x, y, r, 6, x * 3, col, shade(col, -0.25));
       for (let i = 0; i < 5; i++) ngon(c, -0.45 + i * 0.22, -0.5 + (i % 2) * 0.12, 0.05, 4, 0.4, '#e6f5b0');
+    } else if (id === 'wardrums') {
+      // a war drum seen from the front, with two sticks crossed over it
+      fp(c, [-0.44, -0.12, 0.44, -0.12, 0.36, 0.46, -0.36, 0.46], '#9c3a2c');
+      fp(c, [0, -0.12, 0.44, -0.12, 0.36, 0.46, 0, 0.46], '#7a2c22');
+      for (let i = 0; i < 4; i++) {
+        const x0 = -0.4 + i * 0.22;
+        fp(c, [x0, -0.1, x0 + 0.11, 0.44, x0 + 0.15, 0.44, x0 + 0.04, -0.1], '#f2c14e');
+      }
+      fp(c, [-0.48, -0.24, 0.48, -0.24, 0.44, -0.08, -0.44, -0.08], '#fff4e3');
+      fp(c, [0, -0.24, 0.48, -0.24, 0.44, -0.08, 0, -0.08], '#ffe6bf');
+      fp(c, [-0.48, -0.1, 0.48, -0.1, 0.46, -0.03, -0.46, -0.03], '#f2c14e');
+      fp(c, [-0.38, 0.4, 0.38, 0.4, 0.36, 0.48, -0.36, 0.48], '#f2c14e');
+      for (const sg of [-1, 1]) {
+        c.save();
+        c.translate(sg * 0.1, -0.42);
+        c.rotate(sg * 0.6);
+        fp(c, [-0.035, -0.3, 0.035, -0.3, 0.035, 0.24, -0.035, 0.24], sg < 0 ? '#c9915a' : '#a8743e');
+        facetGem(c, 0, 0.26, 0.09, 6, 0, '#fff4e3', '#e8d8bf');
+        c.restore();
+      }
     } else if (id === 'mend') {
       facetGem(c, 0, 0, 0.56, 6, Math.PI / 6, '#ffd56e', '#f39a4a');
       fp(

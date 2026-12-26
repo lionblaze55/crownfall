@@ -14,7 +14,11 @@ Changing numbers is safe. Then:
 Don't rename the ids (`knight`, `giant`). Saves and multiplayer use them. `n` is the name players see.
 
 For a new card, add a line, then give it a look in `look()` in `art3d.js`, a 2D look in `art.js` and sounds in `SFX` in
-`audio.js`. To make it winnable, put its id in a stage's `reward`.
+`audio.js`. To make it winnable, put its id in a stage's `reward`. Cards unlock by level in the order of the stage
+rewards (`UNLOCK_ORDER` in `story.js`); `XP_LEVEL` and `LEVEL_CARDS` there set how fast.
+
+The abilities are fields too: `shield`, `slow`, `chain` and `chainRng`, `ramp`, `healEvery` with `healAmt` and `healRad`,
+and `rage` for spells. `node test/rules.js` has a small staged fight for each, which is a good place to copy from.
 
 ## Campaign stages
 
@@ -47,6 +51,10 @@ decent player beats each stage.
 An arena is a set of ground colours in `THEMES` (`data.js` or `story.js`), plus in `render.js` its light and hills in
 `MOOD`, its scenery in `SC` and its weather in `WXK`. Its background sound is in `AMB` in `audio.js`. Add it to a region in
 `REGIONS` so the map knows where it belongs, and give it a name in `ARENA_N` in `ui.js`.
+
+The game plays on two lanes everywhere. `LANE_SETS` in `data.js` also has layouts with one, three and four lanes, each
+with its own tower and one castle, and the rules, bots and arenas all follow them: `Sim.create({ lanes: 3, ... })`, or
+`lanes: 3` in `Battle.start`. No menu offers them.
 
 ## Sounds and music
 

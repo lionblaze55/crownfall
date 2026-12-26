@@ -13,10 +13,12 @@ the same Wi-Fi.
 
 ## Features
 
-- 34 cards: troops, buildings and spells. You start with eight and win the rest.
+- 40 cards: troops, buildings and spells. You start with eight and unlock the rest by playing: every match gives XP, and
+  campaign stages hand out cards too.
 - A 30-stage campaign in three acts, across six regions.
 - Multiplayer by room code over the internet, or on local Wi-Fi without internet.
-- Skirmishes against random bots, and custom battles with your own mana rate, starting mana and arena.
+- Skirmishes against random bots, and custom battles with your own match length, mana rate, starting mana and arena.
+- A tutorial in the first campaign stage.
 - 21 arenas with their own weather and sounds.
 - Updates itself from GitHub releases, if you want it to.
 - No ads, accounts or tracking. The app is about a quarter of a megabyte, because all models, music and sounds are made

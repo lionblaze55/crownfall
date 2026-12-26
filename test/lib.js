@@ -10,7 +10,7 @@ function load(seed = 1) {
   let q = seed;
   const random = () => (q = (q * 16807) % 2147483647) / 2147483647;
   const ctx = vm.createContext({ console, Math: Object.assign(Object.create(Math), { random }) });
-  const names = ['CARDS', 'CARD_IDS', 'STAGES', 'DEFAULT_DECK', 'TICK', 'Sim', 'AIPlayer'];
+  const names = ['CARDS', 'CARD_IDS', 'UNITS', 'STAGES', 'DEFAULT_DECK', 'TICK', 'Sim', 'AIPlayer', 'LANE_SETS', 'BR'];
   const source = ['data.js', 'story.js', 'sim.js', 'ai.js']
     .map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'))
     .join('\n');

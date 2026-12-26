@@ -7,6 +7,8 @@ const Save = {
   def() {
     return {
       v: 2,
+      xp: 0, // experience from every kind of match
+      paid: 0, // levels whose cards have been handed out
       custom: null,
       name: 'Player',
       unlocked: START_CARDS.slice(),
@@ -27,6 +29,7 @@ const Save = {
         if (this.d.set.vol === 80) this.d.set.vol = this.def().set.vol;
         this.d.v = 2;
       }
+      this.d.unlocked = this.d.unlocked.filter(c => CARDS[c]);
     } catch (e) {
       this.d = this.def();
     }
@@ -214,10 +217,45 @@ const UI = (() => {
   function stars() {
     return Object.values(Save.d.stars).reduce((a, b) => a + b, 0);
   }
+
+  // ---------- experience and unlocks
+  // Every match gives experience, every level hands out the next cards in UNLOCK_ORDER. Locked cards are only
+  // there to keep the first few matches simple, so levels come quickly.
+  function level() {
+    return 1 + Math.floor(Save.d.xp / XP_LEVEL);
+  }
+  // Experience for a finished match. Losing still counts, but not giving up in the first seconds.
+  function xpFor(r, ctx, win, draw) {
+    const played = r.S.tick >= 45 * TICK || r.S.reason === 'king';
+    if (r.mode === 'net') return !played ? 0 : win ? 100 : draw ? 70 : 60;
+    if (ctx.stage !== undefined) return ctx.stage < 0 ? 0 : win ? (ctx.stage >= Save.d.beaten ? 60 : 30) : played ? 10 : 0;
+    return win ? 40 : played ? 15 : 0;
+  }
+  // Adds experience and unlocks the cards of every level reached. Returns the new cards.
+  function gainXp(n) {
+    Save.d.xp += n;
+    const got = [];
+    while (Save.d.paid < level() - 1) {
+      Save.d.paid++;
+      for (const c of UNLOCK_ORDER.filter(c => Save.d.unlocked.indexOf(c) < 0).slice(0, LEVEL_CARDS)) {
+        Save.d.unlocked.push(c);
+        got.push(c);
+      }
+    }
+    return got;
+  }
+  // The level at which a locked card unlocks by itself.
+  function unlockLevel(id) {
+    const i = UNLOCK_ORDER.filter(c => Save.d.unlocked.indexOf(c) < 0).indexOf(id);
+    return i < 0 ? 0 : Save.d.paid + 2 + Math.floor(i / LEVEL_CARDS);
+  }
   // Updates the name, crown count and version on the title screen.
   function refreshTitle() {
     $('pName').textContent = Save.d.name;
     $('tStars').innerHTML = crownSvg() + ' ' + stars() + ' / ' + STAGES.length * 3;
+    const xp = Save.d.xp % XP_LEVEL;
+    $('tLvl').innerHTML =
+      `<b>Level ${level()}</b><span class="xpbar"><i style="width:${xp}%"></i></span><span>${xp} / ${XP_LEVEL} XP</span>`;
     $('verLbl').textContent = 'v' + VERSION + (Net.lanAvailable() ? ' · Android' : '');
   }
 
@@ -598,7 +636,7 @@ const UI = (() => {
     const box =
       modal(`<div style="display:flex;justify-content:center"><div id="mAv" style="width:110px;height:110px;border-radius:18px;overflow:hidden;border:4px solid #ffd34d"></div></div>
       <div class="lbl" style="margin:10px 0 0">${ACTS[(st.act || 1) - 1].title} · Chapter ${i + 1}</div>
-      <h3 class="ol">${st.name}</h3><div class="hint">${regionOf(st.theme).name} · ${st.title}</div>${rulesHtml(st)}
+      <h3 class="ol">${st.name}</h3><div class="hint">${regionOf(st.theme).name} · ${st.title}${i === 0 ? ' · Tutorial' : ''}</div>${rulesHtml(st)}
       <div class="q" style="font-style:italic;color:#ffe0dc;margin:8px 0">“${st.quote}”</div>
       ${rw.length ? `<div class="hint">Victory reward:</div><div id="mRw" style="display:flex;gap:8px;justify-content:center"></div>` : ''}
       <div class="row"><button class="btn red small" id="mNo">Back</button><button class="btn" id="mGo"><span class="shine"></span>Battle!</button></div>`);
@@ -647,14 +685,20 @@ const UI = (() => {
         names: [Save.d.name, st.name],
         mods: [{ hp: 1, dmg: 1 }, st.mul],
         aiProf: Object.assign({}, st.ai, { taunts: st.taunts }),
-        passive: i < 0,
+        passive: i <= 0,
         theme: st.theme,
         oppAvatar: av,
         oppSub: st.title,
         rules: st.rules || null,
-        onEnd: r => endScreen(r, { stage: i }),
+        len: st.len,
+        onEv: i === 0 ? Tut.onEv : null,
+        onEnd: r => {
+          Tut.stop();
+          endScreen(r, { stage: i });
+        },
       });
       enterBattle();
+      if (i === 0) Tut.start();
     });
   }
   // Hides the menus and shows the battle.
@@ -714,7 +758,7 @@ const UI = (() => {
     storm: 'Thunderhead',
     eclipse: 'Eclipse',
   };
-  const CUSTOM_DEF = { diff: 'normal', rate: 1, start: 5, deck: 'random', arena: 'random' };
+  const CUSTOM_DEF = { diff: 'normal', rate: 1, start: 5, deck: 'random', arena: 'random', len: 180 };
   // A random deck that can actually win: something to push with, a damage spell, something that hits air, and a sensible
   // average cost.
   function randomDeck() {
@@ -788,6 +832,7 @@ const UI = (() => {
         start: 5,
         deck: 'random',
         arena: 'random',
+        len: 180,
       };
     else c = Object.assign({}, CUSTOM_DEF, cfg || {});
     const D = DIFF[c.diff] || DIFF.normal;
@@ -799,7 +844,12 @@ const UI = (() => {
     const name = pickR(BOT_A) + ' ' + pickR(BOT_B),
       av = randomAv(),
       avc = Art.avatar(av, 96, 1);
-    const sub = D.n + ' · ' + (ARENA_N[theme] || theme) + (c.rate !== 1 ? ' · ×' + c.rate + ' mana' : '');
+    const sub =
+      D.n +
+      ' · ' +
+      (ARENA_N[theme] || theme) +
+      (c.len !== 180 ? ' · ' + c.len / 60 + ' min' : '') +
+      (c.rate !== 1 ? ' · ×' + c.rate + ' mana' : '');
     vsScreen(name, avc, skirm ? D.n + ' difficulty. ' + pickR(BOT_Q) : pickR(BOT_Q), () => {
       Battle.start({
         mode: 'ai',
@@ -817,6 +867,7 @@ const UI = (() => {
         oppSub: sub,
         erate: c.rate,
         startE: c.start,
+        len: c.len,
         onEnd: r => endScreen(r, { custom: true, skirm, cfg: c }),
       });
       enterBattle();
@@ -854,6 +905,7 @@ const UI = (() => {
       [7, '7'],
       [10, '10'],
     ];
+  const LEN_OPTS = MATCH_LENGTHS.map(s => [s, s / 60 + ' min']);
   const arenaOpts = () => [['random', 'Random']].concat(Object.keys(THEMES).map(k => [k, ARENA_N[k] || k]));
   // The saved settings of the Custom screen.
   function customCfg() {
@@ -861,13 +913,14 @@ const UI = (() => {
   }
   // The saved match rules for playing a friend.
   function netCfg() {
-    return (Save.d.netRules = Object.assign({ rate: 1, start: 5, arena: 'random' }, Save.d.netRules || {}));
+    return (Save.d.netRules = Object.assign({ rate: 1, start: 5, arena: 'random', len: 180 }, Save.d.netRules || {}));
   }
   // Changed match rules in a few words, for the VS screen.
   function rulesText(c) {
     const p = [];
     if (c.rate !== 1) p.push('×' + c.rate + ' mana');
     if (c.start !== 5) p.push(c.start + ' starting mana');
+    if (c.len && c.len !== 180) p.push(c.len / 60 + ' minutes');
     return p.join(' · ');
   }
   // Fills in the Custom screen.
@@ -879,6 +932,7 @@ const UI = (() => {
       ['hard', 'Hard'],
       ['brutal', 'Brutal'],
     ]);
+    segUI('cLen', cfg, 'len', LEN_OPTS);
     segUI('cRate', cfg, 'rate', RATE_OPTS);
     segUI('cStart', cfg, 'start', START_OPTS);
     segUI('cDeck', cfg, 'deck', [
@@ -891,6 +945,7 @@ const UI = (() => {
   // Fills in the match rules on the friend screen.
   function buildRules() {
     const cfg = netCfg();
+    segUI('fLen', cfg, 'len', LEN_OPTS);
     segUI('fRate', cfg, 'rate', RATE_OPTS);
     segUI('fStart', cfg, 'start', START_OPTS);
     segUI('fArena', cfg, 'arena', arenaOpts());
@@ -898,6 +953,7 @@ const UI = (() => {
       Sound.play('click');
       cfg.rate = 1;
       cfg.start = 5;
+      cfg.len = 180;
       cfg.arena = 'random';
       Save.save();
       buildRules();
@@ -937,6 +993,7 @@ const UI = (() => {
   // ---------- end screen
   function endScreen(r, ctx) {
     const e = $('end');
+    closeModal(); // the match menu may still be open
     const win = r.winner === r.me,
       draw = r.winner === -1,
       disc = r.winner === -2;
@@ -946,6 +1003,8 @@ const UI = (() => {
     const col = win ? 'var(--sun)' : draw ? 'var(--plum)' : 'var(--coral)';
     let rewardHtml = '',
       newCards = [];
+    const xp = xpFor(r, ctx, win, draw),
+      lvl0 = level();
     if (ctx.stage !== undefined && ctx.stage >= 0 && win) {
       const i = ctx.stage,
         st = STAGES[i];
@@ -958,7 +1017,6 @@ const UI = (() => {
           newCards.push(c);
         }
       Save.d.wins++;
-      Save.save();
       if (i === STAGES.length - 1)
         rewardHtml += `<div class="up" style="color:var(--gold);font-size:15px">The sun returns · Campaign complete</div>`;
       else if (STAGES[i + 1] && (STAGES[i + 1].act || 1) !== (st.act || 1))
@@ -966,6 +1024,13 @@ const UI = (() => {
       if (SHARDS.indexOf(i) >= 0 && firstWin)
         rewardHtml += `<div class="up" style="color:var(--peach);font-size:13px">Sunfall shard recovered · ${SHARDS.indexOf(i) + 1} of 7</div>`;
     }
+    // experience from every kind of match, and the cards of any level it reaches
+    if (xp) {
+      for (const c of gainXp(xp)) newCards.push(c);
+      const now = Save.d.xp % XP_LEVEL;
+      rewardHtml += `<div class="xpline"><b>+${xp} XP</b>${level() > lvl0 ? '<span class="lvlup">Level ' + level() + '!</span>' : '<span>Level ' + level() + '</span>'}<span class="xpbar"><i style="width:${now}%"></i></span></div>`;
+    }
+    Save.save();
     const sub = disc
       ? esc(r.reason || 'Opponent disconnected')
       : r.reason === 'tiebreak'
@@ -1093,7 +1158,13 @@ const UI = (() => {
       el.onclick = () => {
         if (!own) {
           const st = STAGES.findIndex(s => s.reward.indexOf(id) >= 0);
-          toast(st >= 0 ? 'Beat ' + STAGES[st].name + ' (stage ' + (st + 1) + ') to unlock' : 'Locked');
+          toast(
+            (st >= 0 ? 'Beat ' + STAGES[st].name + ' (stage ' + (st + 1) + ') or reach' : 'Reach') +
+              ' level ' +
+              unlockLevel(id) +
+              ' to unlock. Any match gives XP.',
+            3200,
+          );
           Sound.play('error');
           return;
         }
@@ -1333,6 +1404,7 @@ const UI = (() => {
       theme: THEMES[cfg.arena] ? cfg.arena : themes[Math.floor(Math.random() * themes.length)],
       erate: cfg.rate,
       startE: cfg.start,
+      len: cfg.len,
     };
     n.conn.send(m);
     n.conn.onmsg = null;
@@ -1361,7 +1433,8 @@ const UI = (() => {
     );
     const erate = +m.erate > 0 ? +m.erate : 1,
       startE = m.startE >= 0 ? +m.startE : 5,
-      rt = rulesText({ rate: erate, start: startE });
+      len = MATCH_LENGTHS.indexOf(+m.len) >= 0 ? +m.len : 180,
+      rt = rulesText({ rate: erate, start: startE, len });
     vsScreen(
       m.names[1 - me],
       oppAv,
@@ -1378,11 +1451,9 @@ const UI = (() => {
           theme: m.theme,
           erate,
           startE,
+          len,
           oppAvatar: oppAv,
-          oppSub:
-            (n.conn.kind === 'lan' ? 'LAN' : 'Room') +
-            (erate !== 1 ? ' · ×' + erate + ' mana' : '') +
-            (startE !== 5 ? ' · start ' + startE : ''),
+          oppSub: (n.conn.kind === 'lan' ? 'LAN' : 'Room') + (rt ? ' · ' + rt : ''),
           onEnd: r => endScreen(r, {}),
           onNetIdle: netIdle,
         });
@@ -1437,9 +1508,13 @@ const UI = (() => {
       applySettings();
     };
     $('bName').onclick = nameModal;
+    $('bCheats').onclick = () => {
+      Sound.play('click');
+      cheatsModal();
+    };
     $('bReset').onclick = () => {
       const box = modal(
-        `<h3 class="ol">Reset progress?</h3><div style="margin:8px 0">This clears campaign crowns and unlocked cards.</div><div class="row"><button class="btn blue small" id="rNo">Cancel</button><button class="btn red small" id="rYes">Reset</button></div>`,
+        `<h3 class="ol">Reset progress?</h3><div style="margin:8px 0">This clears campaign crowns, XP and unlocked cards.</div><div class="row"><button class="btn blue small" id="rNo">Cancel</button><button class="btn red small" id="rYes">Reset</button></div>`,
       );
       box.querySelector('#rNo').onclick = closeModal;
       box.querySelector('#rYes').onclick = () => {
@@ -1452,6 +1527,58 @@ const UI = (() => {
         closeModal();
         toast('Progress reset');
       };
+    };
+  }
+  // The cheat codes. They're secret: the Cheats box in Settings only takes typed codes and lists nothing.
+  const CHEATS = {
+    // every card
+    unlockall() {
+      Save.d.unlocked = CARD_IDS.slice();
+      return 'All ' + CARD_IDS.length + ' cards unlocked';
+    },
+    // back to 0 XP and the starter cards; the campaign goes too
+    resetall() {
+      const name = Save.d.name,
+        set = Save.d.set;
+      Save.d = Save.def();
+      Save.d.name = name;
+      Save.d.set = set;
+      return 'Everything reset: 0 XP, starter cards only';
+    },
+  };
+  // Runs a cheat by name. Returns false for an unknown code.
+  function cheat(code) {
+    const run = CHEATS[String(code).trim().toLowerCase()];
+    if (!run) return false;
+    const msg = run();
+    Save.save();
+    refreshTitle();
+    toast(msg);
+    Sound.play('crown');
+    return true;
+  }
+  // The Cheats dialog in Settings: a box to type a code into.
+  function cheatsModal() {
+    const box = modal(
+      `<h3 class="ol">Cheats</h3><input class="txt" id="chIn" placeholder="Enter a code" autocapitalize="off" autocomplete="off" spellcheck="false" style="font-size:16px;letter-spacing:.04em;text-transform:none"><div class="row"><button class="btn blue small" id="chClose">Close</button><button class="btn small" id="chGo">Enter</button></div>`,
+    );
+    const inp = box.querySelector('#chIn');
+    const run = () => {
+      if (cheat(inp.value)) closeModal();
+      else {
+        toast('No such code');
+        Sound.play('error');
+        inp.select();
+      }
+    };
+    setTimeout(() => inp.focus(), 50);
+    inp.onkeydown = e => {
+      if (e.key === 'Enter') run();
+    };
+    box.querySelector('#chGo').onclick = run;
+    box.querySelector('#chClose').onclick = () => {
+      Sound.play('click');
+      closeModal();
     };
   }
   // The update rows in Settings. They stay hidden in the browser, where there's nothing to update.
@@ -1486,20 +1613,189 @@ const UI = (() => {
     };
   }
 
+  // ---------- tutorial: the first campaign stage
+  // Pip stands still while a few panels explain the basics and wait for the player to try each thing, then he
+  // starts fighting back. Steps: say (the text), hold (pause until Next), ring/drag (what to point at),
+  // enter (runs when the step starts), on (an event that completes it), done (a check that completes it, given the
+  // seconds so far), wait (seconds after which it moves on anyway).
+  const Tut = (() => {
+    let i = -1,
+      since = 0,
+      seen = false,
+      iv = null,
+      fly = null;
+    const foes = () => Battle.S.ents.filter(e => e.owner === 1 && e.k === 'troop').length;
+    const handHas = type => Battle.S.players[0].hand.findIndex(c => CARDS[c].type === type);
+    const STEPS = [
+      {
+        say: 'Welcome to the Training Meadow! Your castle is at the bottom, with a tower guarding each of the two lanes.',
+        hold: true,
+      },
+      {
+        say: 'Pip’s towers and castle are at the top. Each tower you knock down is a crown. Knock down his castle and you win at once.',
+        hold: true,
+      },
+      { say: 'Mana fills up at the bottom of the screen. The number on a card is what it costs.', hold: true, ring: true },
+      {
+        say: 'Drag a troop from your hand onto your half of the field.',
+        drag: 'troop',
+        to: [3.5, 21],
+        on: ev => ev.e === 'deploy' && ev.p === 0,
+      },
+      {
+        say: 'Troops walk to the enemy by themselves and cross the river at the bridge. Play more cards as your mana comes back.',
+        done: secs => secs > 3 && Battle.S.ents.some(e => e.owner === 0 && e.k === 'troop' && e.y < RY0),
+        wait: 10,
+      },
+      {
+        say: 'Pip is sending Scamps down the left lane! Drop a troop in front of your tower to stop them.',
+        enter: () => Battle.foePlay('goblins', 3.5, 11),
+        done: secs => (seen = seen || foes() > 0) && foes() === 0 && secs > 2,
+        wait: 18,
+      },
+      {
+        say: 'Spells land anywhere, even on Pip’s side. Drag one onto one of his towers.',
+        // make sure there is a spell to try
+        enter() {
+          const P = Battle.S.players[0],
+            q = P.queue.findIndex(c => CARDS[c].type === 'spell');
+          if (handHas('spell') < 0 && q >= 0) [P.hand[3], P.queue[q]] = [P.queue[q], P.hand[3]];
+        },
+        drag: 'spell',
+        to: [3.5, 6.5],
+        on: ev => ev.e === 'cast' && ev.owner === 0,
+        wait: 20,
+      },
+      {
+        say: 'That’s everything. When the clock runs out, the side with more crowns wins. Pip fights back from here. Good luck!',
+        hold: true,
+        last: true,
+      },
+    ];
+    // Shows step n, or ends the tutorial after the last one.
+    function show(n) {
+      const st = STEPS[n],
+        box = $('tut');
+      if (!st || !Battle.S || Battle.S.over) return stop(true);
+      i = n;
+      since = performance.now();
+      seen = false;
+      if (st.enter) st.enter();
+      box.innerHTML = `<div class="tx">${st.say}</div><div class="row">${st.hold ? `<button class="btn small" id="tutNext">${st.last ? 'Fight!' : 'Next'}</button>` : ''}${st.last ? '' : '<button class="btn small ghost" id="tutSkip">Skip tutorial</button>'}</div>`;
+      // panels that pause the match sit mid-field; the others stay up out of the way
+      box.style.top = (st.hold ? Math.round(R.H * 0.34) : R.L.top + 30) + 'px';
+      box.classList.add('on');
+      if (st.hold)
+        $('tutNext').onclick = () => {
+          Sound.play('click');
+          show(i + 1);
+        };
+      if (!st.last)
+        $('tutSkip').onclick = () => {
+          Sound.play('click');
+          stop(true);
+        };
+      Battle.pause(!!st.hold);
+      mark(st);
+    }
+    // Points at the mana bar, or drags a ghost finger from a card to the field.
+    function mark(st) {
+      const ring = $('tutRing'),
+        hand = $('tutHand'),
+        L = R.L;
+      ring.classList.remove('on');
+      hand.classList.remove('on');
+      if (fly) fly.cancel();
+      fly = null;
+      if (st.ring) {
+        const x0 = L.elix.gx - L.elix.gr;
+        Object.assign(ring.style, {
+          left: x0 - 4 + 'px',
+          top: L.elix.y - 8 + 'px',
+          width: L.elix.x + L.elix.w - x0 + 12 + 'px',
+          height: L.elix.h + 16 + 'px',
+        });
+        ring.classList.add('on');
+      }
+      if (st.drag) {
+        const card = L.cards[Math.max(0, handHas(st.drag))],
+          to = R.project(st.to[0], st.to[1], 0);
+        const a = `translate(${card.x + card.w / 2}px,${card.y + card.h / 2}px)`,
+          b = `translate(${to[0]}px,${to[1]}px)`;
+        hand.classList.add('on');
+        fly = hand.animate(
+          [
+            { transform: a, opacity: 0 },
+            { transform: a, opacity: 1, offset: 0.15 },
+            { transform: b, opacity: 1, offset: 0.75 },
+            { transform: b, opacity: 0 },
+          ],
+          { duration: 2000, iterations: Infinity, easing: 'ease-in-out' },
+        );
+      }
+    }
+    // Hides the tutorial. fight: let Pip start playing.
+    function stop(fight) {
+      clearInterval(iv);
+      i = -1;
+      if (fly) fly.cancel();
+      for (const id of ['tut', 'tutRing', 'tutHand']) $(id).classList.remove('on');
+      if (fight === true && Battle.S && !Battle.S.over) {
+        Battle.pause(false);
+        Battle.setPassive(false);
+      }
+    }
+    // Checks a few times a second whether the current step is done.
+    function poll() {
+      const st = STEPS[i];
+      if (!st || st.hold || !Battle.S || Battle.paused) return;
+      const secs = (performance.now() - since) / 1000;
+      if ((st.done && st.done(secs)) || (st.wait && secs > st.wait)) show(i + 1);
+    }
+    return {
+      start() {
+        iv = setInterval(poll, 200);
+        show(0);
+      },
+      // Battle events: some steps wait for the player to do something.
+      onEv(evs) {
+        const st = STEPS[i];
+        if (!st || !st.on || !evs.some(st.on)) return;
+        const n = i + 1;
+        i = -1;
+        setTimeout(() => show(n), 700);
+      },
+      stop,
+      // Is the tutorial holding the match paused for a panel?
+      holding: () => !!(STEPS[i] && STEPS[i].hold),
+      get step() {
+        return i;
+      },
+    };
+  })();
+
   // ---------- pause & emotes
   function pause() {
-    if (Battle.mode !== 'ai') return;
-    Battle.pause(true);
+    // against the computer the match stops; against a friend it can't, so the menu just opens over it
+    const net = Battle.mode !== 'ai';
+    if (!net) Battle.pause(true);
     const box = modal(
-      `<h3 class="ol">Paused</h3><div class="row" style="flex-direction:column;align-items:center"><button class="btn green" id="pRes">▶ Resume</button><button class="btn red small" id="pQuit">Forfeit match</button></div>`,
+      `<h3 class="ol">${net ? 'Match menu' : 'Paused'}</h3>${net ? '<div class="hint">The match keeps going while this is open.</div>' : ''}<div class="row" style="flex-direction:column;align-items:center"><button class="btn green" id="pRes">${net ? 'Keep playing' : '▶ Resume'}</button><button class="btn red small" id="pQuit">Forfeit match</button></div>`,
     );
     box.querySelector('#pRes').onclick = () => {
       Sound.play('click');
       closeModal();
-      Battle.pause(false);
+      Battle.pause(Tut.holding());
     };
-    box.querySelector('#pQuit').onclick = () => {
+    // forfeiting takes two taps, so a slip of the finger doesn't end the match
+    let sure = false;
+    box.querySelector('#pQuit').onclick = e => {
       Sound.play('click');
+      if (!sure) {
+        sure = true;
+        e.currentTarget.textContent = 'Tap again to forfeit';
+        return;
+      }
       closeModal();
       Battle.pause(false);
       Battle.forfeit();
@@ -1762,6 +2058,9 @@ const UI = (() => {
     boot,
     pause,
     show,
+    tut: Tut,
+    cheat,
+    level,
     toast,
     modal,
     closeModal,

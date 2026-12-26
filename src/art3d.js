@@ -270,9 +270,13 @@ const A3 = (() => {
       case 'staff': {
         const r =
           st.q > 0 ? 0.08 + st.q * 0.09 : st.rec < 0.25 ? 0.17 * (1 - st.rec / 0.25) + 0.07 : 0.07 + Math.sin(st.t * 5) * 0.01;
-        P('sph', '#fff2b0', 0, -0.06, 0, r, r, r, undefined, 1, 0);
+        if (o.staffCol && !g) {
+          P('cube', o.staffCol, 0, 0.3, 0, 0.022, 0.42, 0.022);
+          P('pyr', o.staffCol, 0, -0.17, 0, 0.06, -0.07, 0.06);
+        }
+        P(o.orbMesh || 'sph', o.orb || '#fff2b0', 0, -0.06, 0, r, r, r, undefined, 1, 0);
         const wpos = G3.wp(0, -0.06, 0);
-        G3.bill(wpos[0], wpos[1], wpos[2], r * 3.2, '#ff9a30', 0.7, 0, 0, 0, 1, 1);
+        G3.bill(wpos[0], wpos[1], wpos[2], r * 3.2, o.orbGlow || '#ff9a30', 0.7, 0, 0, 0, 1, 1);
         break;
       }
       case 'spear':
@@ -483,6 +487,22 @@ const A3 = (() => {
     if (o.offStaff) {
       M('wood');
       P('cube', DWOOD, 0, -0.3, 0.05, 0.025, 0.55, 0.025);
+    }
+    // a tall shield, until it breaks
+    if (o.shield && st.shield !== false) {
+      pu();
+      RX(bA);
+      T(0.1, -0.14, 0.2);
+      RY(0.25);
+      M('wood');
+      P('cube', Tm.main, 0, 0, 0, 0.17, 0.27, 0.022);
+      P('pyr', Tm.main, 0, -0.33, 0, 0.17, -0.07, 0.022);
+      M('metal');
+      P('cube', STEEL, 0, 0.25, 0.004, 0.18, 0.025, 0.026);
+      P('cube', STEEL, 0, 0, 0.006, 0.03, 0.27, 0.024);
+      M('gold');
+      P('ico', GOLD, 0, 0.02, 0.03, 0.055, 0.055, 0.03);
+      po();
     }
     po();
     const drawArm = (a, b, ghost) => {
@@ -1112,6 +1132,78 @@ const A3 = (() => {
           clothMat: 'fur',
           bootCuff: '#c9a066',
         };
+      case 'pavisers':
+        return {
+          team: Tm,
+          skin: '#eebd94',
+          hair: '#4a3020',
+          top: Tm.main,
+          armor: STEEL,
+          pants: '#4e4a52',
+          boot: '#3b2c22',
+          helm: 'knight',
+          plume: Tm.light,
+          weapon: 'small',
+          shield: true,
+          scale: 0.86,
+          brow: '#3a2416',
+        };
+      case 'sister':
+        return {
+          team: Tm,
+          skin: '#f7cba6',
+          hair: '#c98a4a',
+          robe: '#f3ead6',
+          robeTrim: Tm.main,
+          hood: '#f3ead6',
+          helm: 'hood',
+          weapon: 'staff',
+          staffCol: '#a8743e',
+          orb: '#fff2b0',
+          orbGlow: '#ffcf5a',
+          sleeve: '#f3ead6',
+          blush: true,
+          smile: true,
+          brow: '#a86a30',
+          scale: 0.95,
+        };
+      case 'rimecaster':
+        return {
+          team: Tm,
+          skin: '#dfe9f2',
+          hair: '#bfe3ff',
+          robe: '#9fc8e8',
+          robeTrim: '#ffffff',
+          hood: '#6f9cc4',
+          helm: 'pyro',
+          weapon: 'staff',
+          staffCol: '#dff4ff',
+          orb: '#e8f8ff',
+          orbGlow: '#6fc8ff',
+          orbMesh: 'ico',
+          beard: '#eef8ff',
+          brow: '#ffffff',
+          sleeve: '#9fc8e8',
+          eye: '#3a8fd0',
+        };
+      case 'stormcaller':
+        return {
+          team: Tm,
+          skin: '#e8b890',
+          hair: '#f4f6fa',
+          robe: '#3d4a66',
+          robeTrim: '#ffe27a',
+          helm: 'shaggy',
+          weapon: 'staff',
+          staffCol: '#5a6478',
+          orb: '#e6fbff',
+          orbGlow: '#5ad0ff',
+          orbMesh: 'ico',
+          sleeve: '#3d4a66',
+          brow: '#f4f6fa',
+          eye: '#2aa8e8',
+          angry: true,
+        };
       case 'hexwitch':
         return {
           team: Tm,
@@ -1466,6 +1558,32 @@ const A3 = (() => {
     po();
     po();
   }
+  // The Sunlance: a stone spire with a crystal that glows hotter as its beam ramps up (st.heat 0..2).
+  function sunlance(Tm, st) {
+    const heat = st.heat || 0,
+      hot = ['#ffe9a0', '#ffb347', '#ff6a3a'][heat],
+      glow = ['#ffd56e', '#ff9a30', '#ff4a1a'][heat];
+    P('hex', '#7f8a94', 0, 0.1, 0, 0.62, 0.1, 0.62);
+    P('hex', '#98a4ae', 0, 0.22, 0, 0.5, 0.04, 0.5);
+    P('tbox', STONE, 0, 0.62, 0, 0.26, 0.38, 0.26);
+    P('cube', Tm.main, 0, 0.5, 0, 0.275, 0.05, 0.275);
+    P('hex', '#8a8478', 0, 1.02, 0, 0.3, 0.04, 0.3);
+    for (let i = 0; i < 3; i++) {
+      pu();
+      RY((i * TAU) / 3 + 0.5);
+      P('pyr', GOLD, 0.24, 1.2, 0, 0.05, 0.16, 0.05);
+      po();
+    }
+    const bob = Math.sin(st.t * 2.4 + st.seed) * 0.04,
+      s = 0.2 + heat * 0.03 + (st.rec < 0.3 ? (0.3 - st.rec) * 0.12 : 0);
+    pu();
+    T(0, 1.42 + bob, 0);
+    RY(st.t * (1.2 + heat * 1.6));
+    P('ico', hot, 0, 0, 0, s, s * 1.6, s, undefined, 1, 0);
+    po();
+    const p = G3.wp(0, 1.42 + bob, 0);
+    G3.bill(p[0], p[1], p[2], 0.55 + heat * 0.25, glow, 0.55 + heat * 0.15, 0, 0, 0, 1, 1);
+  }
   // The Siege Lobber.
   function mortar(Tm, st) {
     P('hex', '#7f8a94', 0, 0.1, 0, 0.72, 0.1, 0.72);
@@ -1569,6 +1687,9 @@ const A3 = (() => {
         break;
       case 'mortar':
         mortar(Tm, st);
+        break;
+      case 'sunlance':
+        sunlance(Tm, st);
         break;
       case 'pump':
         pump(Tm, st);
@@ -2155,6 +2276,11 @@ const A3 = (() => {
           pump: 1.35,
           sprite: 0.55,
           hexwitch: 1.05,
+          sister: 1.02,
+          rimecaster: 1.05,
+          stormcaller: 1.05,
+          sunlance: 1.4,
+          pavisers: 0.98,
           spearlings: 0.95,
           giant: 1.35,
           colossus: 1.45,
@@ -2192,6 +2318,7 @@ const A3 = (() => {
             id === 'archers' ||
             id === 'bats' ||
             id === 'spearlings' ||
+            id === 'pavisers' ||
             id === 'brutes'
           ) {
             draw(-0.45, -0.4, 0.95);

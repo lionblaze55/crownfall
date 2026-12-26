@@ -19,7 +19,7 @@ src/                the game
   net.js            connections between two players
   game.js           runs a battle
   updates.js        update popup
-  ui.js             menus, saves, story scenes, start-up
+  ui.js             menus, saves, levels, story scenes, the tutorial, start-up
 app/                the Android app
   MainActivity.kt   the screen with the game in it
   LanBridge.kt      sockets for local Wi-Fi games

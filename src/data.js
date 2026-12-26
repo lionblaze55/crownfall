@@ -10,7 +10,17 @@ const TICK = 20, // simulation steps per second
   AH = 32, // arena height
   RY0 = 15, // the river lies between these two rows
   RY1 = 17,
-  BR = [3.5, 14.5]; // x of the two bridges
+  BR = [3.5, 14.5]; // x of the bridges, one per lane
+// Lane layouts. The game plays on two lanes everywhere; the others work (pass lanes to Sim.create, see
+// docs/Modding.md) but no menu offers them. x: where each lane's bridge and tower are; bw: half the width of a
+// bridge; hp: tower health compared with two lanes, so every layout takes about as long to win.
+const LANE_SETS = {
+  1: { x: [9], bw: 1.6, hp: 1.4 },
+  2: { x: [3.5, 14.5], bw: 1, hp: 1 },
+  3: { x: [3, 9, 15], bw: 1, hp: 0.8 },
+  4: { x: [2.25, 6.75, 11.25, 15.75], bw: 1, hp: 0.65 },
+};
+let BRW = 1; // half the width of a bridge in the current layout
 // Mana is counted in small units so it can grow by a whole number every tick: 56 units = 1 mana, which
 // takes 2.8 seconds at the normal rate. The bar holds 10.
 const EU = 56,
@@ -18,9 +28,12 @@ const EU = 56,
 const REG_T = 180 * TICK, // normal time: 3 minutes
   X2_T = 120 * TICK, // double mana starts after 2
   OT_T = 60 * TICK; // overtime: 1 minute of triple mana
+// Match lengths a host can pick, in seconds of normal time. Double mana takes the last third, and overtime
+// is a minute, or half the match if that's shorter.
+const MATCH_LENGTHS = [60, 120, 180, 300, 480];
 // The one place the version is set. The Android build, the release workflow and the updater all read it.
 // Two players need the same version, because they run the same simulation.
-const VERSION = '1.8.1';
+const VERSION = '1.9.0';
 
 // prettier-ignore
 const RARE = {
@@ -38,6 +51,10 @@ const RARE = {
 //   tg    what it can hit: g ground, ag air and ground, b buildings and towers only
 //   r     radius for collisions;  mass how hard it is to push;  vis size on screen
 //   life  seconds a building lasts;  spawn, spawnEvery, deathSpawn, summon...: units it creates
+//   shield  extra health that soaks whole hits;  slow seconds its hits slow the target by a third
+//   chain, chainRng  how many enemies its lightning jumps to, and how far;  ramp damage multipliers after 0, 2 and 4
+//   seconds on one target;  healEvery, healAmt, healRad  a healing pulse around the troop;  rage (spells) seconds of
+//   faster movement and attacks each wave gives
 //   spells: rad radius, waves hits, waveT ticks between them, tmul share of the damage towers take,
 //   stun and frz seconds, delay ticks (or spd) until it lands
 // prettier-ignore
@@ -75,6 +92,12 @@ const CARDS = {
   hexwitch: { n: 'Hexwitch', cost: 5, type: 'troop', rar: 'epic', hp: 696, dmg: 110, hs: 1.1, spd: 1.0, rng: 5, r: 0.4, mass: 5, tg: 'ag', proj: 'hexbolt', splash: 1.0, summon: 'skel', summonN: 3, summonEvery: 7, summonFirst: 1, vis: 1.0, tags: ['ranged', 'aa', 'splash', 'support', 'spawner'], d: 'Raises three skeletons every seven seconds and hexes crowds from range.' },
   sprite: { n: 'Frost Sprite', cost: 1, type: 'troop', rar: 'common', hp: 190, dmg: 110, hs: 0.3, spd: 2.0, rng: 2.5, r: 0.28, mass: 1, tg: 'ag', kamikaze: true, splash: 1.5, frz: 1.2, vis: 0.7, tags: ['cheap', 'splash'], d: 'Leaps onto enemies and bursts into ice, freezing everything nearby for a moment.' },
   blight: { n: 'Blight', cost: 4, type: 'spell', rar: 'epic', dmg: 70, waves: 8, waveT: 20, rad: 3.5, tmul: 0.3, delay: 4, tags: ['spell', 'aswarm'], d: 'A choking spore cloud that eats away at everything inside for eight seconds.' },
+  pavisers: { n: 'Pavisers', cost: 3, type: 'troop', rar: 'rare', count: 3, hp: 110, shield: 260, dmg: 118, hs: 1.1, spd: 1.5, rng: 0.7, r: 0.34, mass: 3, tg: 'g', vis: 0.86, tags: ['melee', 'mini', 'dps'], d: 'Three guards behind tall shields. A shield soaks up one whole hit, however big, before it breaks.' },
+  wardrums: { n: 'War Drums', cost: 2, type: 'spell', rar: 'epic', rage: 0.7, waves: 12, waveT: 10, rad: 3.5, delay: 4, tags: ['spell', 'buff'], d: 'Your troops and buildings in the circle move and attack a third faster for six seconds.' },
+  sister: { n: 'Lantern Sister', cost: 4, type: 'troop', rar: 'rare', hp: 1000, dmg: 110, hs: 1.3, spd: 1.0, rng: 4.5, r: 0.4, mass: 5, tg: 'ag', proj: 'lumen', healEvery: 1.5, healAmt: 70, healRad: 3, vis: 1.0, tags: ['ranged', 'aa', 'support'], d: 'Her lantern heals every friendly troop near her, herself included, as long as she stands.' },
+  rimecaster: { n: 'Rimecaster', cost: 3, type: 'troop', rar: 'epic', hp: 620, dmg: 90, hs: 1.5, spd: 1.0, rng: 5.5, r: 0.4, mass: 5, tg: 'ag', proj: 'rime', splash: 1.0, slow: 2.5, vis: 1.0, tags: ['ranged', 'aa', 'splash', 'support'], d: 'Shards of ice that slow everything they hit by a third: troops, buildings and towers.' },
+  sunlance: { n: 'Sunlance', cost: 5, type: 'building', rar: 'rare', hp: 1100, dmg: 30, hs: 0.4, rng: 6, r: 0.9, tg: 'ag', life: 35, ramp: [1, 4, 12], vis: 1.0, tags: ['building', 'defense', 'tankkiller'], d: 'A crystal spire. Its beam burns hotter the longer it stays on one target, so it melts tanks and wastes itself on swarms.' },
+  stormcaller: { n: 'Stormcaller', cost: 4, type: 'troop', rar: 'epic', hp: 640, dmg: 170, hs: 1.6, spd: 1.0, rng: 5, r: 0.4, mass: 5, tg: 'ag', chain: 3, chainRng: 3, vis: 1.0, tags: ['ranged', 'aa', 'splash', 'support'], d: 'Her lightning strikes one enemy, then jumps to two more nearby.' },
   mend: { n: 'Mend', cost: 3, type: 'spell', rar: 'rare', heal: 140, waves: 4, waveT: 15, rad: 3.5, delay: 4, tags: ['spell', 'heal'], d: 'Soothing amber light. Heals your troops and buildings in the area four times.' },
 };
 // Spawned-only units

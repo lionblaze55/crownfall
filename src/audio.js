@@ -389,6 +389,28 @@ const Sound = (() => {
       mixInto(o, Nz(1.0, 0.1, 0.3, [['bp', 900, 0.7]]), 0, 0.35);
       return finish(o, 0.55);
     },
+    // war drums: four hits, the last two close together
+    wardrums: () => {
+      const o = buf(1.5);
+      [0, 0.32, 0.64, 0.8].forEach((t, i) => {
+        mixInto(o, T('sin', 0.3, 150, 60, 0.002, 0.14), t, i === 3 ? 1 : 0.8);
+        mixInto(o, Nz(0.09, 0.002, 0.04, [['lp', 900, 1]]), t, 0.5);
+      });
+      return finish(o, 0.8);
+    },
+    // a short hum for the Sunlance's beam
+    beam: () => {
+      const o = buf(0.3);
+      mixInto(o, T('saw', 0.26, 420, 520, 0.02, 0.12, { sus: 0.5 }), 0, 0.25);
+      mixInto(o, T('sin', 0.26, 1260, 1560, 0.02, 0.12, { sus: 0.5 }), 0, 0.2);
+      return finish(o, 0.25);
+    },
+    // a soft bell for the Lantern Sister's healing
+    chime: () => {
+      const o = buf(0.9);
+      [784, 1175].forEach((f, i) => mixInto(o, T('sin', 0.8, f, f, 0.005, 0.5), i * 0.06, 0.4));
+      return finish(o, 0.35);
+    },
     mend: () => {
       const o = buf(1.4);
       [523, 659, 784, 1047].forEach((f, i) => mixInto(o, T('sin', 1.0, f, f, 0.02, 0.4, { vib: 0.004 }), i * 0.07, 0.35));
@@ -1150,6 +1172,11 @@ const Sound = (() => {
     mortar: { dep: 'build', die: 'crumble' },
     pump: { dep: 'build', die: 'crumble' },
     spearlings: { dep: 'v_gob', die: 'v_squeak' },
+    pavisers: { dep: 'v_hup', atk: 'slash', die: 'v_oof' },
+    sister: { dep: 'chime', die: 'v_oof_f' },
+    rimecaster: { dep: 'v_hm', die: 'v_oof' },
+    stormcaller: { dep: 'v_hm', die: 'v_oof_f' },
+    sunlance: { dep: 'build', die: 'crumble' },
     brutes: { dep: 'v_brute', atk: 'axe', die: 'v_groan' },
     brute: { atk: 'axe', die: 'v_groan' },
     gargoyle: { dep: 'stoneflap', atk: 'claw', die: 'crumble' },
@@ -1170,6 +1197,8 @@ const Sound = (() => {
     drop: 'whistle',
     spear: 'spearthrow',
     hexbolt: 'hexcast',
+    rime: 'hexcast',
+    lumen: 'hexcast',
     mbomb: 'mortar',
     spit: 'hexcast',
   };
@@ -1186,6 +1215,8 @@ const Sound = (() => {
     drop: 'boom_m',
     mbomb: 'boom_m',
     hexbolt: 'hexhit',
+    lumen: 'hexhit',
+    rime: 'iceburst',
     spit: 'hexhit',
   };
   const SPELL_CAST = {
@@ -1197,6 +1228,7 @@ const Sound = (() => {
     freeze: 'freeze',
     blight: 'blight',
     mend: 'mend',
+    wardrums: 'wardrums',
   };
   const SPELL_HIT = { fireball: 'boom_m', rocket: 'boom_l', gobdrop: 'woodbreak' };
   // translate a batch of sim events into sounds. flip: the local player sits at the top (mirror stereo)
@@ -1287,6 +1319,18 @@ const Sound = (() => {
           break;
         case 'gen':
           play('gen', e.owner === me ? 0.6 : 0.3, { x: X, flip });
+          break;
+        case 'chain':
+          play('zap', 0.45, { x: X, flip, max: 3 });
+          break;
+        case 'beam':
+          play('beam', 0.3 + e.st * 0.12, { x: X, flip, max: 2 });
+          break;
+        case 'shieldbreak':
+          play('woodbreak', 0.4, { x: X, flip, max: 3 });
+          break;
+        case 'healpulse':
+          play('chime', 0.3, { x: X, flip, max: 2 });
           break;
         case 'storm':
           play('thunder', 1, { x: X, flip, verb: 0.4, var: 0.12 });

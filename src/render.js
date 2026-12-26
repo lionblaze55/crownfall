@@ -189,8 +189,10 @@ const R = (() => {
     for (const bx of BR) {
       x.fillRect(X(bx) - S, oy + 6.5 * S, 2 * S, 19 * S);
     }
-    x.fillRect(X(3.5), oy + 25 * S, X(14.5) - X(3.5), S);
-    x.fillRect(X(3.5), oy + 6 * S, X(14.5) - X(3.5), S);
+    const bl = BR[0],
+      br = BR[BR.length - 1];
+    x.fillRect(Math.min(X(bl), X(br)), oy + 25 * S, Math.abs(X(br) - X(bl)), S);
+    x.fillRect(Math.min(X(bl), X(br)), oy + 6 * S, Math.abs(X(br) - X(bl)), S);
     x.restore();
     // grass tufts / flowers
     for (let i = 0; i < 260; i++) {
@@ -215,9 +217,9 @@ const R = (() => {
     }
     // tower pads
     for (const p of [0, 1])
-      for (let w = 0; w < 3; w++) {
+      for (let w = 0; w <= BR.length; w++) {
         const tp = Sim.towerPos(p, w),
-          h = w === 2 ? 2.15 : 1.65;
+          h = w === BR.length ? 2.15 : 1.65;
         x.fillStyle = Art.shade(T.stone, -0.1);
         Art.RR(x, X(tp.x) - h * S, Y(tp.y) - h * S, h * 2 * S, h * 2 * S, S * 0.3);
         x.fill();
@@ -246,8 +248,8 @@ const R = (() => {
     x.fillRect(ox, ry, AW * S, rh);
     // bridges
     for (const bx of BR) {
-      const bx0 = X(bx) - S * 1.05,
-        bw = S * 2.1,
+      const bx0 = X(bx) - S * (BRW + 0.05),
+        bw = S * (BRW * 2 + 0.1),
         by0 = ry - S * 0.45,
         bh = rh + S * 0.9;
       x.fillStyle = 'rgba(0,0,0,0.3)';
@@ -281,7 +283,7 @@ const R = (() => {
       x.stroke();
     }
     ground = g;
-    groundKey = themeId + flip + W + H;
+    groundKey = themeId + flip + W + H + BR.length;
   }
   // 2D view: one bit of scenery.
   function decoItem(x, T, sx, sy, s, rnd) {
@@ -642,7 +644,7 @@ const R = (() => {
               ev.y,
               CARDS[ev.type].rad,
               CARDS[ev.type].rad,
-              ev.type === 'zap' ? '#9ff0ff' : ev.type === 'blight' ? '#b6e05a' : ev.type === 'mend' ? '#ffd56e' : '#cdf2ff',
+              { zap: '#9ff0ff', blight: '#b6e05a', mend: '#ffd56e', wardrums: '#ff8a5c' }[ev.type] || '#cdf2ff',
               0.2,
               0.08,
             );
@@ -667,6 +669,68 @@ const R = (() => {
           stormFlash = 1;
           break;
         }
+        case 'chain': {
+          // lightning from the caster's staff through every target, with a kink in each leg
+          const pts = [[ev.x, ev.y, 1.15]];
+          for (const q of ev.pts) {
+            const a = pts[pts.length - 1],
+              z = q[2] ? 1.6 : 0.55;
+            pts.push([(a[0] + q[0]) / 2 + rr(-0.3, 0.3), (a[1] + q[1]) / 2 + rr(-0.3, 0.3), (a[2] + z) / 2 + rr(0, 0.5)]);
+            pts.push([q[0], q[1], z]);
+            P({ t: 'flash', x: q[0], y: q[1], z, max: 0.18, sz: 0.8, col: '#bff4ff' });
+            sparks(q[0], q[1], 4, '#9ff0ff', 0.9, z);
+          }
+          P({ t: 'line', x: ev.x, y: ev.y, z: 0, pts, col: '#8ff0ff', w: 1, max: 0.22 });
+          break;
+        }
+        case 'beam': {
+          const e = G.ents.find(q => q.id === ev.id),
+            t = G.ents.find(q => q.id === ev.tid);
+          if (!e) break;
+          const v = vis.get(e.id);
+          if (v) v.heat = ev.st;
+          const z = t && t.air ? 1.6 : t && t.k !== 'troop' ? 1.2 : 0.55,
+            col = ['#ffe9a0', '#ffb347', '#ff6a3a'][ev.st];
+          P({
+            t: 'line',
+            x: e.x,
+            y: e.y,
+            z: 0,
+            pts: [
+              [e.x, e.y, 2.0],
+              [ev.x, ev.y, z],
+            ],
+            col,
+            w: 0.8 + ev.st * 0.7,
+            max: 0.42,
+            steady: true,
+          });
+          P({ t: 'flash', x: ev.x, y: ev.y, z, max: 0.2, sz: 0.5 + ev.st * 0.25, col });
+          if (ev.st) sparks(ev.x, ev.y, 2 + ev.st * 2, col, 0.9, z);
+          break;
+        }
+        case 'shieldbreak':
+          sparks(ev.x, ev.y, 8, '#dfe6ee', 1.1, 0.7);
+          puff(ev.x, ev.y, 3, '#c9a37a', 0.3, 0.5);
+          text(ev.x, ev.y, 'SHIELD', '#dfe6ee', 0.45);
+          break;
+        case 'healpulse':
+          ring(ev.x, ev.y, 0.3, ev.rad, '#ffd56e', 0.5, 0.1);
+          for (let i = 0; i < 5; i++)
+            P({
+              t: 'spark',
+              x: ev.x + rr(-1.5, 1.5),
+              y: ev.y + rr(-1.5, 1.5),
+              z: 0.1,
+              vx: 0,
+              vy: 0,
+              vz: rr(1.2, 2.4),
+              g: -1,
+              max: rr(0.5, 0.8),
+              sz: rr(0.05, 0.09),
+              col: '#ffe9a0',
+            });
+          break;
         case 'gen':
           text(ev.x, ev.y, '+1', '#ffc24a', 0.8);
           sparks(ev.x, ev.y, 6, '#ffd56e', 0.7, 1.0);
@@ -799,7 +863,14 @@ const R = (() => {
           for (let i = 0; i < 3; i++) setTimeout(() => puff(ev.x + rr(-1, 1), ev.y + rr(-1, 1), 3, '#d8cfc0', 0.7, 1.1), i * 160);
           shake = Math.max(shake, 9);
           const q0 = PJ(ev.x, ev.y, 2.5);
-          crownsFly.push({ x: q0[0], y: q0[1], life: 0, max: 1.1, to: ev.owner === me ? 'enemy' : 'me', n: ev.king ? 3 : 1 });
+          crownsFly.push({
+            x: q0[0],
+            y: q0[1],
+            life: 0,
+            max: 1.1,
+            to: ev.owner === me ? 'enemy' : 'me',
+            n: ev.king ? BR.length + 1 : 1,
+          });
           banner(
             ev.owner === me ? (ev.king ? 'KING TOWER DESTROYED' : 'TOWER LOST') : ev.king ? 'KING TOWER DOWN!' : 'TOWER DOWN!',
             ev.owner === me ? '#e8604c' : '#4fd1c5',
@@ -881,6 +952,31 @@ const R = (() => {
       case 'hexbolt':
         P({ t: 'flash', x: ev.x, y: ev.y, z: ev.air ? 1.4 : 0.4, max: 0.2, sz: 1.0, col: '#c6a0ff' });
         ring(ev.x, ev.y, 0.2, 1.0, '#b48cff', 0.25, 0.1);
+        break;
+      case 'lumen':
+        P({ t: 'flash', x: ev.x, y: ev.y, z: ev.air ? 1.4 : 0.4, max: 0.18, sz: 0.7, col: '#fff0c4' });
+        break;
+      case 'rime':
+        P({ t: 'flash', x: ev.x, y: ev.y, z: ev.air ? 1.4 : 0.4, max: 0.2, sz: 0.9, col: '#dff6ff' });
+        ring(ev.x, ev.y, 0.2, 1.0, '#9fdcff', 0.3, 0.1);
+        for (let i = 0; i < 6; i++) {
+          const a = rr(0, TAU),
+            sp = rr(0.8, 2.2);
+          P({
+            t: 'ice',
+            x: ev.x,
+            y: ev.y,
+            z: ev.air ? 1.4 : 0.4,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp * 0.7,
+            vz: rr(1, 3),
+            g: 12,
+            max: rr(0.3, 0.6),
+            sz: rr(0.05, 0.1),
+            rot: rr(0, TAU),
+            vr: rr(-8, 8),
+          });
+        }
         break;
       case 'mbomb':
         explosion(ev.x, ev.y, 1.5, { smoke: '#5a5550' });
@@ -968,6 +1064,24 @@ const R = (() => {
         ring(ev.x, ev.y, d.rad * 0.85, d.rad, '#b6e05a', 0.5, 0.08);
         break;
       }
+      case 'wardrums': {
+        ring(ev.x, ev.y, 0.4, d.rad, ev.wave % 2 ? '#ffb347' : '#ff6a4a', 0.45, 0.14);
+        if (ev.wave === 0) {
+          decals.push({
+            t: 'frost',
+            x: ev.x,
+            y: ev.y,
+            r: d.rad,
+            life: 0,
+            max: (d.waves * d.waveT) / TICK,
+            col: '#c9482f',
+            edge: '#ff8a5c',
+          });
+          text(ev.x, ev.y, 'CHARGE!', '#ffb347', 0.65);
+          shake = Math.max(shake, 2);
+        }
+        break;
+      }
       case 'mend': {
         for (let i = 0; i < 10; i++) {
           const a = rr(0, TAU),
@@ -1031,7 +1145,8 @@ const R = (() => {
     flip = me === 1;
     theme = THEMES[ui.theme] || THEMES.meadow;
     themeId = ui.theme;
-    if (!ground || groundKey !== themeId + flip + W + H) buildGround();
+    Sim.useLanes(G);
+    if (!ground || groundKey !== themeId + flip + W + H + BR.length) buildGround();
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     // shake
     let sx = 0,
@@ -1106,8 +1221,8 @@ const R = (() => {
     c.restore();
     // bridges over animated water
     for (const bx of BR) {
-      const bx0 = X(bx) - S * 1.05,
-        bw = S * 2.1,
+      const bx0 = X(bx) - S * (BRW + 0.05),
+        bw = S * (BRW * 2 + 0.1),
         by0 = ry - S * 0.45,
         bh = 2 * S + S * 0.9;
       c.fillStyle = theme.ice ? '#c9b49a' : '#a87645';
@@ -1410,8 +1525,19 @@ const R = (() => {
       frz: e.frz > 0,
       chg: e.chg,
       spawnShake: v.spawnShake,
+      heat: e.tgt && e.ramp ? v.heat || 0 : 0,
     };
     if (e.k === 'bld') st.aim = Math.atan2(v.fy, v.fx);
+    for (const [on, col] of [
+      [e.rage > 0, 'rgba(255,90,42,0.5)'],
+      [e.slow > 0, 'rgba(159,220,255,0.6)'],
+    ])
+      if (on) {
+        c.fillStyle = col;
+        c.beginPath();
+        c.ellipse(v.x, v.sy, S * (e.r * 1.5 + 0.2), S * (e.r * 1.5 + 0.2) * 0.6, 0, 0, TAU);
+        c.fill();
+      }
     if (e.frz > 0 || e.stun > 0) {
       st.mv = 0;
       st.t = v.frT !== undefined ? v.frT : (v.frT = t);
@@ -1425,6 +1551,16 @@ const R = (() => {
     Art.unit(c, art, st);
     Art.setOutline(quality === 2);
     c.restore();
+    if (e.shield > 0) {
+      // a shield in front of the unit, until it breaks
+      c.fillStyle = team.main;
+      c.strokeStyle = '#dfe6ee';
+      c.lineWidth = Math.max(1, S * 0.05);
+      c.beginPath();
+      c.rect(v.x - S * 0.42 * (d.vis || 1), v.sy - (z + 0.75) * S * (d.vis || 1), S * 0.3, S * 0.5);
+      c.fill();
+      c.stroke();
+    }
     if (e.frz > 0) iceOverlay(v.x, v.sy - (z + 0.5) * S * (d.vis || 1), S * 1.2 * (d.vis || 1));
     if (e.stun > 0) stars(v.x, v.sy - (z + 1.4 * (d.vis || 1)) * S);
   }
@@ -1586,8 +1722,10 @@ const R = (() => {
           break;
         }
         case 'hexbolt':
+        case 'rime':
+        case 'lumen':
         case 'spit': {
-          c.fillStyle = p.kind === 'hexbolt' ? '#c6a0ff' : '#b07aff';
+          c.fillStyle = { hexbolt: '#c6a0ff', rime: '#bfe9ff', lumen: '#ffe08a' }[p.kind] || '#b07aff';
           c.beginPath();
           c.arc(sx, sy, S * 0.12, 0, TAU);
           c.fill();
@@ -1879,6 +2017,21 @@ const R = (() => {
           g.fillStyle = '#e84a4a';
           g.fillRect(-S * 0.05, -S * 0.45, S * 0.1, S * 0.12);
           g.restore();
+          break;
+        }
+        case 'line': {
+          g.globalAlpha = (1 - f) * (p.steady || Math.random() > 0.3 ? 1 : 0.4);
+          g.lineCap = 'round';
+          for (const [w, col] of [
+            [Math.max(2, S * 0.14 * p.w), p.col],
+            [Math.max(1, S * 0.05 * p.w), '#ffffff'],
+          ]) {
+            g.strokeStyle = col;
+            g.lineWidth = w;
+            g.beginPath();
+            p.pts.forEach((q, k) => (k ? g.lineTo(X(q[0]), Y(q[1]) - q[2] * S) : g.moveTo(X(q[0]), Y(q[1]) - q[2] * S)));
+            g.stroke();
+          }
           break;
         }
         case 'bolt': {
@@ -2204,7 +2357,7 @@ const R = (() => {
     c.fillText(G.ot ? 'OVERTIME' : 'TIME LEFT', tx + tw / 2, L.top * 0.3);
     const warn = tl <= 10 && Math.floor(time * 2) % 2 === 0;
     txt(m + ':' + (s < 10 ? '0' : '') + s, tx + tw / 2, L.top * 0.66, Math.round(fs * 1.1), warn ? UI.coral : UI.cream, 'center');
-    const rate = G.ot ? 3 : G.tick >= X2_T ? 2 : 1;
+    const rate = Sim.manaRate(G);
     const erate = (G.erate || 1) * rate;
     if (erate !== 1) {
       const bx = tx - 30;
@@ -2234,10 +2387,11 @@ const R = (() => {
     const crownAt = (row, i) => [px + pw / 2, row ? ry + cs * 1.6 + i * cgap : ry - cs * 1.6 - i * cgap];
     c.fillStyle = 'rgba(27,24,48,0.72)';
     c.beginPath();
-    c.moveTo(px + 4, ry - cs * 1.6 - 2 * cgap - cs * 1.3);
-    c.lineTo(px + pw, ry - cs * 1.6 - 2 * cgap - cs * 1.3 + 4);
-    c.lineTo(px + pw, ry + cs * 1.6 + 2 * cgap + cs * 1.3);
-    c.lineTo(px, ry + cs * 1.6 + 2 * cgap + cs * 1.3 - 4);
+    const nc = BR.length + 1; // one crown per tower
+    c.moveTo(px + 4, ry - cs * 1.6 - (nc - 1) * cgap - cs * 1.3);
+    c.lineTo(px + pw, ry - cs * 1.6 - (nc - 1) * cgap - cs * 1.3 + 4);
+    c.lineTo(px + pw, ry + cs * 1.6 + (nc - 1) * cgap + cs * 1.3);
+    c.lineTo(px, ry + cs * 1.6 + (nc - 1) * cgap + cs * 1.3 - 4);
     c.closePath();
     c.fill();
     c.fillStyle = UI.red;
@@ -2248,7 +2402,7 @@ const R = (() => {
       [0, UI.red, O.crowns],
       [1, UI.blue, P.crowns],
     ])
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < nc; i++) {
         const q = crownAt(row, i);
         crownIcon(q[0], q[1], cs, col, n > i);
       }
@@ -2257,7 +2411,7 @@ const R = (() => {
       f.life += dt;
       const p = Math.min(1, f.life / f.max);
       const row = f.to === 'me' ? 1 : 0,
-        tgt = crownAt(row, Math.max(0, Math.min(2, (row ? P.crowns : O.crowns) - 1)));
+        tgt = crownAt(row, Math.max(0, Math.min(nc - 1, (row ? P.crowns : O.crowns) - 1)));
       const e = 1 - Math.pow(1 - p, 3),
         x = f.x + (tgt[0] - f.x) * e,
         y = f.y + (tgt[1] - f.y) * e - Math.sin(p * Math.PI) * SS * 3;
@@ -2273,7 +2427,7 @@ const R = (() => {
         continue;
       }
       const f = b.life / b.max,
-        kp = Sim.towerPos(b.owner, 2);
+        kp = Sim.towerPos(b.owner, -1);
       const sc = f < 0.1 ? f / 0.1 : f > 0.85 ? (1 - f) / 0.15 : 1;
       const kq = PJ(kp.x, kp.y, 3.4),
         bx = kq[0] + SS * 2.4,
@@ -2563,8 +2717,8 @@ const R = (() => {
       c.closePath();
       c.fill();
       c.fillStyle = UI.cream;
-      c.fillRect(p.x + p.w * 0.33, p.y + p.h * 0.27, p.w * 0.12, p.h * 0.46);
-      c.fillRect(p.x + p.w * 0.55, p.y + p.h * 0.27, p.w * 0.12, p.h * 0.46);
+      // three bars: it opens the match menu (which pauses a match against the computer)
+      for (let k = 0; k < 3; k++) c.fillRect(p.x + p.w * 0.28, p.y + p.h * (0.27 + k * 0.18), p.w * 0.44, p.h * 0.1);
     }
     if (ui.toast) {
       const f = ui.toast.t;
@@ -3103,7 +3257,7 @@ const R = (() => {
     if (!cold && !hot)
       for (let i = 0; i < 18; i++) {
         const px = -0.3 + rnd() * 18.6;
-        if (Math.abs(px - BR[0]) < 1.5 || Math.abs(px - BR[1]) < 1.5) continue;
+        if (BR.some(bx => Math.abs(px - bx) < BRW + 0.5)) continue;
         props.push({
           x: px,
           y: -0.05,
@@ -3117,7 +3271,7 @@ const R = (() => {
     if (themeId === 'ice')
       for (let i = 0; i < 26; i++) {
         const px = -0.3 + rnd() * 18.6;
-        if (Math.abs(px - BR[0]) < 1.9 || Math.abs(px - BR[1]) < 1.9 || px < 0.4 || px > 17.6) continue;
+        if (BR.some(bx => Math.abs(px - bx) < BRW + 0.9) || px < 0.4 || px > 17.6) continue;
         props.push({ x: px, y: 0.1, z: 15.4 + rnd() * 1.2, k: 'floe', s: 0.35 + rnd() * 0.35, r: rnd() * TAU, seed: i });
       }
     G3.clearStatic();
@@ -3133,7 +3287,7 @@ const R = (() => {
       G3.bakeBase(0);
       staticArena();
     });
-    g3key = themeId;
+    g3key = themeId + BR.length;
   }
   // Frames the arena between the top bar and the hand.
   function fitCam() {
@@ -3176,11 +3330,8 @@ const R = (() => {
     }
     for (let xx = 2; xx <= 17; xx += 2.5) for (const z of [-0.5, 32.5]) G3.part('cube', wd, xx, 0.2, z, 0.17, 0.22, 0.17);
     // river banks: long stone lips with gaps for the bridges
-    const segs = [
-      [-0.5, BR[0] - 1.25],
-      [BR[0] + 1.25, BR[1] - 1.25],
-      [BR[1] + 1.25, 18.5],
-    ];
+    const segs = BR.map((bx, i) => [i ? BR[i - 1] + BRW + 0.25 : -0.5, bx - BRW - 0.25]);
+    segs.push([BR[BR.length - 1] + BRW + 0.25, 18.5]);
     for (const [a0, a1] of segs)
       for (const z of [RY0 - 0.32, RY1 + 0.32]) {
         G3.part('cube', wd, (a0 + a1) / 2, 0.03, z, (a1 - a0) / 2, 0.08, 0.13);
@@ -3191,10 +3342,10 @@ const R = (() => {
       dk = theme.ice ? '#9a8670' : '#7a5028';
     for (const bx of BR) {
       for (let k = 0; k < 7; k++)
-        G3.part('box', k % 2 ? wood : Art.shade(wood, -0.07), bx, 0.12, RY0 - 0.55 + k * 0.52, 1.08, 0.07, 0.27);
+        G3.part('box', k % 2 ? wood : Art.shade(wood, -0.07), bx, 0.12, RY0 - 0.55 + k * 0.52, BRW + 0.08, 0.07, 0.27);
       for (const sd of [-1, 1]) {
-        G3.part('box', dk, bx + sd * 1.08, 0.36, 16, 0.07, 0.06, 1.75);
-        for (const z of [RY0 - 0.6, 16, RY1 + 0.6]) G3.part('box', dk, bx + sd * 1.08, 0.25, z, 0.1, 0.25, 0.1);
+        G3.part('box', dk, bx + sd * (BRW + 0.08), 0.36, 16, 0.07, 0.06, 1.75);
+        for (const z of [RY0 - 0.6, 16, RY1 + 0.6]) G3.part('box', dk, bx + sd * (BRW + 0.08), 0.25, z, 0.1, 0.25, 0.1);
       }
     }
   }
@@ -3226,6 +3377,7 @@ const R = (() => {
       G3.pop();
       G3.tint(0, 0, 1);
       if (e.frz > 0) G3.part('box', '#cdeeff', e.x, 1.3, e.y, e.king ? 2.0 : 1.5, 1.4, e.king ? 2.0 : 1.5, 0.35, 0.4, 0);
+      if (e.slow > 0) G3.bill(e.x, 0.05, e.y, e.king ? 2.6 : 2.1, '#9fdcff', 0.5, 0, 1);
       return;
     }
     const d = UNITS[e.card] || {},
@@ -3280,6 +3432,8 @@ const R = (() => {
       chg: e.chg,
       spawnShake: v.spawnShake,
       yaw: v.yaw,
+      shield: e.shield > 0,
+      heat: e.tgt && e.ramp ? v.heat || 0 : 0,
     };
     if (e.frz > 0 || e.stun > 0) {
       st.mv = 0;
@@ -3287,6 +3441,9 @@ const R = (() => {
     } else v.frT = undefined;
     const ix = v.wx,
       iy = v.wy;
+    // war drums: a hot pulse underfoot; slowed: a pale blue one
+    if (e.rage > 0) G3.bill(ix, 0.04, iy, e.r * 1.7 + 0.25, '#ff5a2a', 0.45 + 0.25 * Math.sin(time * 14), 0, 1);
+    if (e.slow > 0) G3.bill(ix, 0.045, iy, e.r * 1.5 + 0.2, '#9fdcff', 0.6, 0, 1);
     // shadow
     const sr = (e.k === 'bld' ? e.r * 0.95 : e.r * 1.15 * Math.max(0.85, d.vis || 1)) * (e.air ? 0.85 : 1);
     G3.bill(ix, 0.025, iy, sr, '#1a1020', (e.air ? 0.22 : 0.32) * (drop > 0 ? Math.max(0.2, 1 - drop / 6) : 1), 0, 1);
@@ -3388,15 +3545,23 @@ const R = (() => {
           G3.pop();
           break;
         case 'hexbolt':
+        case 'rime':
+        case 'lumen': {
+          const cols = {
+            hexbolt: ['#c6a0ff', '#9a5cff', '#d6c0ff'],
+            rime: ['#e8f8ff', '#6fc8ff', '#ffffff'],
+            lumen: ['#fff2b0', '#ffb347', '#fff0c4'],
+          }[p.kind];
           G3.push();
           G3.tr(ix, z, iy);
           G3.ry(time * 8);
-          G3.part('ico', '#c6a0ff', 0, 0, 0, 0.14, 0.14, 0.14, undefined, 1, 0);
+          G3.part('ico', cols[0], 0, 0, 0, 0.14, 0.14, 0.14, undefined, 1, 0);
           G3.pop();
-          G3.bill(ix, z, iy, 0.5, '#9a5cff', 0.7, 0, 0, 0, 1, 1);
+          G3.bill(ix, z, iy, 0.5, cols[1], 0.7, 0, 0, 0, 1, 1);
           if (Math.random() < 0.5)
-            P({ t: 'spark', x: ix, y: iy, z, vx: 0, vy: 0, vz: 0.2, g: 0, max: 0.3, sz: 0.06, col: '#d6c0ff' });
+            P({ t: 'spark', x: ix, y: iy, z, vx: 0, vy: 0, vz: 0.2, g: 0, max: 0.3, sz: 0.06, col: cols[2] });
           break;
+        }
       }
     }
   }
@@ -3572,6 +3737,7 @@ const R = (() => {
         }
         case 'text':
         case 'bolt':
+        case 'line':
           ov.push(p);
           break;
       }
@@ -3593,7 +3759,7 @@ const R = (() => {
       } else {
         const a = Math.min(1, d.life * 4) * Math.min(1, (d.max - d.life) * 2);
         G3.bill(d.x, 0.03, d.y, d.r, d.col || '#dff7ff', 0.4 * a, 2, 1);
-        G3.bill(d.x, 0.035, d.y, d.r, d.col ? '#b6e05a' : '#ffffff', 0.8 * a, 1, 1);
+        G3.bill(d.x, 0.035, d.y, d.r, d.edge || (d.col ? '#b6e05a' : '#ffffff'), 0.8 * a, 1, 1);
       }
     }
   }
@@ -3655,7 +3821,8 @@ const R = (() => {
     flip = me === 1;
     theme = THEMES[ui.theme] || THEMES.meadow;
     themeId = ui.theme;
-    if (g3key !== themeId) build3d();
+    Sim.useLanes(G);
+    if (g3key !== themeId + BR.length) build3d();
     const key = flip + '|' + W + '|' + H;
     if (camKey !== key) {
       fitCam();
@@ -3710,6 +3877,24 @@ const R = (() => {
         c.globalAlpha = f > 0.7 ? (1 - f) / 0.3 : 1;
         const sz = Math.round(p.sz * sc0 * 1.1 * (f < 0.1 ? 0.6 + f * 4 : 1));
         txt(p.s, q[0], q[1], sz, p.col, 'center');
+        c.globalAlpha = 1;
+      } else if (p.t === 'line') {
+        // a beam or a chain of lightning between points in the world
+        c.globalAlpha = (1 - f) * (p.steady || Math.random() > 0.3 ? 1 : 0.4);
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        const pts = p.pts.map(q => PJ(q[0], q[1], q[2])),
+          sc0 = SCA(p.x, p.y);
+        for (const [w, col] of [
+          [Math.max(3, sc0 * 0.16 * p.w), p.col],
+          [Math.max(1.5, sc0 * 0.06 * p.w), '#ffffff'],
+        ]) {
+          c.strokeStyle = col;
+          c.lineWidth = w;
+          c.beginPath();
+          pts.forEach((q, k) => (k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])));
+          c.stroke();
+        }
         c.globalAlpha = 1;
       } else {
         c.globalAlpha = (1 - f) * (Math.random() < 0.3 ? 0.4 : 1);
@@ -3835,6 +4020,7 @@ const R = (() => {
     WX,
     WY,
     pick,
+    project: PJ,
     get mode3d() {
       return mode3d;
     },
