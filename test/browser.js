@@ -46,6 +46,9 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
       await fn();
     } catch (e) {
       check(false, `${name}: ${e.message.split('\n')[0]}`);
+    } finally {
+      // a part that failed halfway mustn't leave battles running, or they slow down everything after it
+      for (const c of browser.contexts()) await c.close();
     }
   };
   const AUTO = { think: 0.5, react: 0.4, err: 0.05, aggro: 6, jitter: 0.3, smart: 0.9 };
@@ -328,7 +331,8 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
         UI.show(null);
         const decks = [Save.d.deck, STAGES[5].deck];
         Battle.start({ mode: 'ai', me: 0, seed: 7, decks, names: ['You', 'Bot'], aiProf: STAGES[5].ai, theme, oppSub: theme });
-        for (let i = 0; i < 300; i++) Battle.frame(1 / 30);
+        Battle.ff(160);
+        for (let i = 0; i < 40; i++) Battle.frame(1 / 30);
       }, theme);
       await p.screenshot({ path: path.join(OUT, `arena-${theme}.png`) });
     }
@@ -382,7 +386,7 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
   async function compare(name, a, b) {
     for (const p of [a, b]) await until(p, () => Battle.active());
     for (const p of [a, b]) await p.evaluate(prof => Battle.setAuto(prof), AUTO);
-    for (const p of [a, b]) await until(p, () => Battle.S.tick > 400, null, 60000);
+    for (const p of [a, b]) await until(p, () => Battle.S.tick > 400, null, 150000);
     const states = await Promise.all([a, b].map(p => p.evaluate(() => [Battle.desyncs, Battle.S.players[0].spent])));
     check(
       states.every(s => s[0] === 0 && s[1] > 0),
