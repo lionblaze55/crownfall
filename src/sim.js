@@ -47,14 +47,46 @@ const Sim = (() => {
       for (const x of set.x) BR.push(x);
     }
     BRW = set.bw;
+    cur = S || null;
   }
+  // The match being worked on. Helpers deep in the simulation read the time of day, the sand and the bridges from it.
+  let cur = null;
+  // Players 0 and 1 are the two sides. In a boss fight, player 2 is the partner of player 0: own hand and mana, same
+  // side.
+  const teamOf = p => (p === 2 ? 0 : p);
+  // 0: this match has no time of day, 1: day, 2: night. Night falls with double mana.
+  function phase(S) {
+    if (S.feat && S.feat.arena && S.arena === 'hollow') return 2;
+    if (!S.feat || !S.feat.day) return 0;
+    return S.tick >= S.x2T ? 2 : 1;
+  }
+  // A card's day or night multiplier (key: dmg, spd, heal or hp).
+  function tod(S, card, key) {
+    const w = WHEN[card];
+    if (!w) return 1;
+    const ph = phase(S),
+      m = ph === 1 ? w.day : ph === 2 ? w.night : null;
+    return (m && m[key]) || 1;
+  }
+  // How many times player p took a Gauntlet perk.
+  function perk(S, p, id) {
+    const k = S.players[p].perks;
+    return (k && k[id]) || 0;
+  }
+  // Is the bridge of this lane standing?
+  function bridgeUp(i) {
+    return !(cur && cur.br && cur.br[i] && cur.br[i].d > 0);
+  }
+  // Can this unit cross the river anywhere?
+  const wades = u => u.card === 'boar' || !!u.boss;
   // The bridge nearest to x. When two are equally near, each player keeps to their left.
-  function nearBridge(x, owner) {
+  // open: skip bridges that are down, unless they all are.
+  function nearBridge(x, owner, open) {
     let best = BR[0],
       bd = 1e9;
     for (let i = 0; i < BR.length; i++) {
       const k = owner === 1 ? BR.length - 1 - i : i,
-        d = Math.abs(x - BR[k]);
+        d = Math.abs(x - BR[k]) + (open && !bridgeUp(k) ? 1000 : 0);
       if (d < bd - 1e-9) {
         bd = d;
         best = BR[k];
@@ -87,7 +119,8 @@ const Sim = (() => {
   }
   // New match. o: seed, decks [2], names [2], mods (health and damage multipliers per player), erate (mana rate), startE
   // (starting mana), lanes (1 to 4), len (seconds of normal time), rules (the campaign stage's special rules, see
-  // docs/Modding.md).
+  // docs/Modding.md), feat (which of day, arena, bridge and power are on), arena (region id, for its effect), perks
+  // (per player: {perk: level}), boss (a boss id: decks and names then have a third entry, the partner).
   function create(o) {
     const er = +o.erate > 0 ? +o.erate : 1,
       se = o.startE >= 0 ? +o.startE : 5,
@@ -113,9 +146,19 @@ const Sim = (() => {
       reason: '',
       ot: false,
       players: [],
+      feat: null,
+      arena: o.arena || '',
+      fx: null, // the arena effect under way: {k, t ticks left, on, lane}
+      fxT: 12 * TICK, // ticks until the next one
+      marks: [], // spots about to be struck: {x, y, r, t, T, dmg, side it hits (-1 both), kind, frz}
+      br: null, // bridges: w wear, c ticks of creaking left, d ticks until rebuilt
+      boss: o.boss && UNITS[o.boss] ? o.boss : '',
     };
+    const f = o.feat || {};
+    S.feat = { day: !!f.day, arena: !!f.arena, bridge: !!f.bridge && lanes > 1, power: !!f.power };
+    if (S.feat.bridge) S.br = LANE_SETS[lanes].x.map(() => ({ w: 0, c: 0, d: 0 }));
     useLanes(S);
-    for (let p = 0; p < 2; p++) {
+    for (let p = 0; p < (S.boss ? 3 : 2); p++) {
       const deck = o.decks[p].slice(0, 8);
       for (let i = deck.length - 1; i > 0; i--) {
         const j = Math.floor(rng(S) * (i + 1));
@@ -123,24 +166,39 @@ const Sim = (() => {
         deck[i] = deck[j];
         deck[j] = t;
       }
-      const mul = (o.mods && o.mods[p]) || { hp: 1, dmg: 1 };
+      const mul = (o.mods && o.mods[p]) || { hp: 1, dmg: 1 },
+        perks = (o.perks && o.perks[p]) || {},
+        pk = id => +perks[id] || 0;
       S.players.push({
         e: Math.min(
           EMAX,
-          Math.round((o.rules && o.rules.startE && o.rules.startE[p] !== undefined ? o.rules.startE[p] : se) * EU),
+          Math.round(
+            ((o.rules && o.rules.startE && o.rules.startE[p] !== undefined ? o.rules.startE[p] : se) + 2 * pk('early')) * EU,
+          ),
         ),
         hand: deck.slice(0, 4),
         queue: deck.slice(4),
         crowns: 0,
         awake: false,
-        mul,
+        mul: { hp: mul.hp * (1 + 0.08 * pk('hide')), dmg: mul.dmg * (1 + 0.08 * pk('edge')) },
+        perks,
+        offer: null, // the three comeback powers to pick from
+        owed: 0, // offers still to come after this one
+        lost: 0, // lane of the last tower lost
         name: (o.names && o.names[p]) || 'Player ' + (p + 1),
         spent: 0,
       });
-      for (let w = 0; w <= lanes; w++) {
+      // a boss has no towers, and a partner shares yours
+      for (let w = 0; w <= lanes && !(S.boss && p > 0); w++) {
         const pos = towerPos(p, w),
           st = w === lanes ? TW.king : TW.princess;
-        const hp = Math.round(st.hp * mul.hp * LANE_SETS[lanes].hp * ((o.rules && o.rules.towerHp && o.rules.towerHp[p]) || 1));
+        const hp = Math.round(
+          st.hp *
+            mul.hp *
+            LANE_SETS[lanes].hp *
+            (1 + 0.15 * pk('stone')) *
+            ((o.rules && o.rules.towerHp && o.rules.towerHp[p]) || 1),
+        );
         S.ents.push({
           id: S.nid++,
           k: 'tower',
@@ -173,6 +231,15 @@ const Sim = (() => {
         });
       }
     }
+    if (S.boss) {
+      const b = mkUnit(S, 1, S.boss, 9, 4.5, 3 * TICK);
+      b.boss = true;
+      b.act = 0;
+      b.actT = Math.round(UNITS[S.boss].actEvery * TICK);
+      b.phase = 0;
+      b.back = 0;
+    }
+    for (let p = 0; p < S.players.length; p++) if (perk(S, p, 'second')) owe(S, p);
     return S;
   }
 
@@ -206,8 +273,10 @@ const Sim = (() => {
     if (d.type === 'spell') return true;
     if (y > RY0 && y < RY1) return false;
     if (inTowerFoot(S, x, y)) return false;
+    p = teamOf(p);
     const ly = p === 0 ? y : AH - y; // local y (own side is ly >= 17)
     if (ly >= RY1) return true;
+    if (S.boss) return false; // no towers to break, so no pocket
     // pocket: the enemy tower of that lane is destroyed
     if (ly >= 11 && !towerAlive(S, 1 - p, laneOf(x))) return true;
     return false;
@@ -217,7 +286,7 @@ const Sim = (() => {
   function mkUnit(S, p, uid, x, y, deployT) {
     const d = UNITS[uid],
       m = S.players[p].mul;
-    const hp = Math.round(d.hp * m.hp);
+    const hp = Math.round(d.hp * m.hp * tod(S, uid, 'hp'));
     const hsT = Math.round((d.hs || 1) * TICK);
     const u = {
       id: S.nid++,
@@ -251,7 +320,7 @@ const Sim = (() => {
       frz: 0,
       stun: 0,
       slow: 0, // ticks of slowed movement and attacks left
-      rage: 0, // ticks of faster movement and attacks left
+      rage: perk(S, p, 'haste') && d.type !== 'building' ? deployT + 3 * TICK * perk(S, p, 'haste') : 0, // ticks of faster movement and attacks left
       shield: d.shield ? Math.round(d.shield * m.hp) : 0, // soaks damage before health does
       ramp: 0, // ticks spent on the same target, for attacks that grow stronger
       healT: d.healEvery ? Math.round(d.healEvery * TICK) : 0,
@@ -282,7 +351,7 @@ const Sim = (() => {
   // Adds all the units of a card in its formation (FORM in data.js).
   function spawnGroup(S, p, uid, x, y, deployT) {
     const d = UNITS[uid],
-      n = d.count || 1,
+      n = (d.count || 1) + (d.count > 1 && d.count <= 5 && perk(S, p, 'more') ? 1 : 0),
       f = FORM[n] || FORM[1];
     const out = [];
     for (let i = 0; i < n; i++) {
@@ -300,7 +369,8 @@ const Sim = (() => {
   // ignored.
   function apply(S, p, c) {
     const P = S.players[p];
-    if (!c || typeof c.c !== 'string') return;
+    if (!P || !c || typeof c.c !== 'string') return;
+    if (c.c[0] === '!') return usePower(S, p, c.c.slice(1));
     const slot = P.hand.indexOf(c.c);
     if (slot < 0) return;
     const d = CARDS[c.c];
@@ -314,9 +384,11 @@ const Sim = (() => {
     P.spent += d.cost;
     P.hand[slot] = P.queue.shift();
     P.queue.push(c.c);
-    S.ev.push({ e: 'play', p, card: c.c, x, y });
+    const seat = p;
+    p = teamOf(p);
+    S.ev.push({ e: 'play', p, seat, card: c.c, x, y });
     if (d.type === 'spell') {
-      const kp = towerPos(p, 2);
+      const kp = towerPos(p, -1);
       const sx = kp.x,
         sy = kp.y + (p === 0 ? -1.5 : 1.5);
       let t;
@@ -331,6 +403,54 @@ const Sim = (() => {
     } else {
       const us = spawnGroup(S, p, c.c, x, y, TICK);
       S.ev.push({ e: 'deploy', p, card: c.c, x, y, ids: us.map(u => u.id) });
+    }
+  }
+
+  // ---------- comeback powers
+  // Gives player p three powers to pick from, now or after the pick they still have open.
+  function owe(S, p) {
+    const P = S.players[p];
+    if (P.offer) {
+      P.owed++;
+      return;
+    }
+    const pool = POWER_IDS.slice(),
+      o = [];
+    while (o.length < 3) o.push(pool.splice(Math.floor(rng(S) * pool.length), 1)[0]);
+    P.offer = o;
+    S.ev.push({ e: 'offer', p, o });
+  }
+  // Player p picks one of the powers on offer.
+  function usePower(S, p, id) {
+    const P = S.players[p],
+      t = teamOf(p);
+    if (!P.offer || P.offer.indexOf(id) < 0) return;
+    P.offer = null;
+    const lx = BR[P.lost] || BR[0],
+      front = t === 0 ? 1 : -1; // towards the player's own back row
+    if (id === 'surge') P.e = Math.min(EMAX, P.e + 4 * EU);
+    else if (id === 'wall') mkUnit(S, t, 'wall', lx, 16 + front * 4.5, TICK);
+    else if (id === 'guard') spawnGroup(S, t, 'pavisers', lx, 16 + front * 7.5, TICK);
+    else
+      for (const e of S.ents) {
+        if (e.hp <= 0) continue;
+        const own = e.owner === t;
+        if (id === 'rally' && own && e.k !== 'tower') {
+          e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.4);
+          e.rage = Math.max(e.rage, 5 * TICK);
+        } else if (id === 'masons' && own && e.k === 'tower') e.hp = Math.min(e.maxHp, e.hp + Math.round(e.maxHp * 0.2));
+        else if (id === 'quake' && !own && e.k === 'troop' && !e.air && sideOf(e.y) === t) {
+          hurt(S, e, 200);
+          e.stun = Math.max(e.stun, e.boss ? TICK : 2.5 * TICK);
+          e.wind = 0;
+          e.chg = false;
+          e.chD = 0;
+        }
+      }
+    S.ev.push({ e: 'power', p, team: t, id, x: lx, y: 16 + front * 7 });
+    if (P.owed > 0) {
+      P.owed--;
+      owe(S, p);
     }
   }
 
@@ -358,7 +478,7 @@ const Sim = (() => {
   }
   // Can something with this targeting hit e? 'g' ground, 'ag' air and ground, 'b' buildings and towers.
   function canHit(tg, e) {
-    if (tg === 'b') return e.k === 'tower' || e.k === 'bld';
+    if (tg === 'b') return e.k === 'tower' || e.k === 'bld' || !!e.boss;
     if (tg === 'g' && e.air) return false;
     return true;
   }
@@ -396,6 +516,7 @@ const Sim = (() => {
       if (d > rad + e.r * 0.6) continue;
       hurt(S, e, e.k === 'tower' ? dmg * (o.tmul || 1) : dmg);
       if (o.slow && e.slow < o.slow) e.slow = o.slow;
+      if (e.boss) continue; // bosses shrug off stuns, freezing and shoves
       if (o.stun && e.k !== 'tower') {
         e.stun = Math.max(e.stun, o.stun);
         e.wind = 0;
@@ -421,7 +542,26 @@ const Sim = (() => {
   }
   // Range is measured edge to edge.
   function inRange(u, t) {
-    return dist(u, t) - u.r - t.r <= u.rng;
+    return dist(u, t) - u.r - t.r <= reach(u);
+  }
+  // A unit's range right now: sandstorms shorten long ones.
+  function reach(u) {
+    return u.rng > 2 && cur && cur.fx && cur.fx.k === 'desert' && cur.fx.on ? u.rng * 0.65 : u.rng;
+  }
+  // Is e keeping still in a thicket (forest arenas)? Attacking or being hit gives it away for a moment.
+  function hidden(S, e) {
+    if (S.arena !== 'forest' || !S.feat.arena || e.k !== 'troop' || e.air || e.boss) return false;
+    if (S.tick - e.last < 30 || S.tick - e.hitT < 30) return false;
+    for (const q of THICKETS) {
+      const dx = e.x - q[0],
+        dy = e.y - q[1];
+      if (dx * dx + dy * dy < THICKET_R * THICKET_R) return true;
+    }
+    return false;
+  }
+  // Can u see e? Hidden troops only show up close.
+  function sees(S, u, e) {
+    return !hidden(S, e) || dist(u, e) - u.r - e.r < 1.8;
   }
 
   // walking distance for ground troops: straight on the same side, otherwise through the best bridge
@@ -440,7 +580,7 @@ const Sim = (() => {
   }
   // Does u have to cross the river to reach t? Flyers and the river-jumping Tusk Charger never do.
   function crosses(u, t) {
-    if (u.air || u.card === 'boar') return false;
+    if (u.air || wades(u)) return false;
     const us = sideOf(u.y),
       ts = sideOf(t.y);
     return !(us === ts && us !== 2);
@@ -448,14 +588,14 @@ const Sim = (() => {
   // on its own half a troop sticks to the lane (bridge) of the half it stands on, like the player expects
   function laneBridge(u) {
     if (sideOf(u.y) !== u.owner) return -1;
-    return nearBridge(u.x, u.owner);
+    return nearBridge(u.x, u.owner, true);
   }
   // The bridge that gives the shortest walk from u to t.
   function bestBridge(u, t) {
     let best = BR[0],
       bd = 1e9;
     for (let i = 0; i < BR.length; i++) {
-      const d = viaBridge(u, t, BR[i]);
+      const d = viaBridge(u, t, BR[i]) + (bridgeUp(i) ? 0 : 1000);
       if (d < bd) {
         bd = d;
         best = BR[i];
@@ -477,7 +617,7 @@ const Sim = (() => {
       if (e.owner === u.owner || e.hp <= 0) continue;
       if (!canHit(u.tg, e)) continue;
       const d = dist(u, e) - e.r;
-      if (d > u.sight) continue;
+      if (d > u.sight || !sees(S, u, e)) continue;
       // don't abandon the lane to chase something that is only close as the crow flies
       if (crosses(u, e) && pathDist(u, e) - e.r > u.sight + 1.5) continue;
       if (d < bd) {
@@ -490,7 +630,8 @@ const Sim = (() => {
     bd = 1e9;
     for (const e of S.ents) {
       if (e.owner === u.owner || e.hp <= 0) continue;
-      if (!(e.k === 'tower' || (u.tg === 'b' && e.k === 'bld'))) continue;
+      if (!(e.k === 'tower' || e.boss || (u.tg === 'b' && e.k === 'bld'))) continue;
+      if (e.boss && !canHit(u.tg, e)) continue;
       let d = pathDist(u, e);
       if (e.k === 'tower' && e.king) d += 1.5; // slight preference for princess towers
       if (d < bd) {
@@ -506,7 +647,7 @@ const Sim = (() => {
     const us = sideOf(u.y),
       up = t.y < u.y;
     let bx;
-    if (us === 2) bx = nearBridge(u.x, 0);
+    if (us === 2) bx = nearBridge(u.x, 0, true);
     else {
       const lb = laneBridge(u);
       bx = lb >= 0 ? lb : bestBridge(u, t);
@@ -563,10 +704,14 @@ const Sim = (() => {
   }
   // keep ground units out of the river except on bridges
   function riverFix(u, force) {
-    if (u.air || u.k !== 'troop') return;
+    if (u.air || u.k !== 'troop' || u.boss) return;
     if (u.card === 'boar' && !force) return;
     if (u.y <= RY0 || u.y >= RY1) return;
     const b = nearBridge(u.x, 0);
+    if (!bridgeUp(BR.indexOf(b))) {
+      u.y = (u.y > RY0 + 0.3 && u.y < RY1 - 0.3 ? u.y : u.py) <= 16 ? RY0 : RY1;
+      return;
+    }
     const lim = Math.max(0.2, BRW - u.r * 0.6);
     if (Math.abs(u.x - b) <= lim) return;
     if (Math.abs(u.x - b) < BRW + 0.6) {
@@ -628,7 +773,7 @@ const Sim = (() => {
   // The moment an attack lands or a shot leaves.
   function doHit(S, u, t) {
     u.last = S.tick;
-    let dmg = u.dmg;
+    let dmg = u.card ? u.dmg * tod(S, u.card, 'dmg') : u.dmg;
     if (u.chg) {
       dmg *= 2;
       u.chg = false;
@@ -637,6 +782,10 @@ const Sim = (() => {
     }
     if (u.k === 'tower') {
       spawnProj(S, u, t, dmg, u.king ? 'kball' : 'tarrow', 0, 'ag');
+    } else if (u.boss) {
+      const d = UNITS[u.card];
+      area(S, u.owner, t.x, t.y, d.slam, dmg, { tg: 'ag', tmul: 0.8, knock: true });
+      S.ev.push({ e: 'slam', id: u.id, tid: t.id, x: t.x, y: t.y, r: d.slam });
     } else if (u.card === 'skybomber') {
       S.projs.push({
         id: S.nid++,
@@ -720,13 +869,13 @@ const Sim = (() => {
       return;
     }
     let t = (u.tgt && idx.get(u.tgt)) || null;
-    if (t && (t.hp <= 0 || dist(u, t) - t.r > u.rng)) t = null;
+    if (t && (t.hp <= 0 || dist(u, t) - t.r > reach(u))) t = null;
     if (!t) {
       let bd = 1e9;
       for (const e of S.ents) {
         if (e.owner === u.owner || e.hp <= 0 || e.k === 'tower') continue;
         const d = dist(u, e) - e.r;
-        if (d <= u.rng && d < bd) {
+        if (d <= reach(u) && d < bd && sees(S, u, e)) {
           bd = d;
           t = e;
         }
@@ -805,7 +954,7 @@ const Sim = (() => {
         if (e.owner === u.owner || e.hp <= 0 || (e.k === 'tower' && !d.siege) || !canHit(u.tg, e)) continue;
         const dd = dist(u, e) - e.r - u.r;
         if (u.minRng && dist(u, e) < u.minRng) continue;
-        if (dd <= u.rng && dd < bd) {
+        if (dd <= reach(u) && dd < bd && sees(S, u, e)) {
           bd = dd;
           t = e;
         }
@@ -857,9 +1006,10 @@ const Sim = (() => {
     if (u.healT && --u.healT <= 0) {
       const d = UNITS[u.card];
       u.healT = Math.round(d.healEvery * TICK);
-      if (heal(S, u.owner, u.x, u.y, d.healRad, Math.round(d.healAmt * S.players[u.owner].mul.dmg)))
+      if (heal(S, u.owner, u.x, u.y, d.healRad, Math.round(d.healAmt * S.players[u.owner].mul.dmg * tod(S, u.card, 'heal'))))
         S.ev.push({ e: 'healpulse', id: u.id, x: u.x, y: u.y, rad: d.healRad });
     }
+    if (u.boss && bossTick(S, u)) return;
     let t = (u.tgt && idx.get(u.tgt)) || null;
     if (t && t.hp <= 0) t = null;
     const attacking = t && u.lock && inRange(u, t);
@@ -877,6 +1027,7 @@ const Sim = (() => {
       u.lock = true;
       u.fx = t.x - u.x;
       u.fy = t.y - u.y;
+      if (u.vx !== undefined) slide(u, 0, 0, 0.12);
       attackTick(S, u, t);
       return;
     }
@@ -892,8 +1043,12 @@ const Sim = (() => {
     let mv = spd * DT;
     if (u.rage > 0) mv *= 1.35;
     if (u.slow > 0) mv *= 0.65;
+    mv *= tod(S, u.card, 'spd');
+    const icy = !u.air && !u.boss && S.arena === 'ice' && S.feat.arena;
+    if (icy) mv *= 1.12;
+    if (u.phase) mv *= 1 + 0.2 * u.phase; // an angrier boss
     if (wp === t) {
-      const need = d - (u.r + t.r + u.rng) + 0.02;
+      const need = d - (u.r + t.r + reach(u)) + 0.02;
       if (need < mv) mv = Math.max(0, need);
     }
     if (mv > d) mv = d;
@@ -904,8 +1059,12 @@ const Sim = (() => {
       mx = av[0];
       my = av[1];
     }
-    u.x += mx * mv;
-    u.y += my * mv;
+    if (icy) slide(u, mx * mv, my * mv, 0.16);
+    else {
+      u.x += mx * mv;
+      u.y += my * mv;
+    }
+    if (S.br && u.mass >= BRIDGE.heavy && !u.air && !wades(u)) wear(S, u);
     u.fx = mx;
     u.fy = my;
     if (CARDS[u.card] && CARDS[u.card].charge && !u.chg) {
@@ -913,6 +1072,178 @@ const Sim = (() => {
       if (u.chD >= 2.5) {
         u.chg = true;
         S.ev.push({ e: 'charge', id: u.id });
+      }
+    }
+  }
+
+  // Movement on ice: the unit's speed only drifts towards where it wants to go, by the fraction k each tick.
+  function slide(u, wx, wy, k) {
+    u.vx = (u.vx || 0) + (wx - (u.vx || 0)) * k;
+    u.vy = (u.vy || 0) + (wy - (u.vy || 0)) * k;
+    u.x += u.vx;
+    u.y += u.vy;
+  }
+
+  // ---------- bridges
+  // A heavy unit wears the bridge once per crossing.
+  function wear(S, u) {
+    const on = u.y > RY0 && u.y < RY1;
+    if (on && !u.onBr) S.br[laneOf(u.x)].w += u.mass;
+    u.onBr = on;
+  }
+  // Creaking, breaking and rebuilding.
+  function updBridges(S) {
+    const busy = S.br.some(b => b.c > 0 || b.d > 0);
+    for (let i = 0; i < S.br.length; i++) {
+      const b = S.br[i];
+      if (b.d > 0) {
+        if (--b.d === 0) {
+          b.w = 0;
+          S.ev.push({ e: 'bridgeup', lane: i, x: BR[i] });
+        }
+      } else if (b.c > 0) {
+        if (--b.c === 0) {
+          b.d = BRIDGE.down;
+          S.ev.push({ e: 'bridgedown', lane: i, x: BR[i] });
+          // whoever is on it is hurt and scrambles to the nearer bank
+          for (const e of S.ents)
+            if (e.k === 'troop' && !e.air && !wades(e) && e.y > RY0 && e.y < RY1 && Math.abs(e.x - BR[i]) < BRW + 0.7) {
+              hurt(S, e, BRIDGE.dmg);
+              e.stun = Math.max(e.stun, TICK / 2);
+              e.y = e.y <= 16 ? RY0 : RY1;
+            }
+        }
+      } else if (b.w >= BRIDGE.cap && !busy) {
+        b.c = BRIDGE.warn;
+        S.ev.push({ e: 'bridgecrack', lane: i, x: BR[i] });
+        return;
+      }
+    }
+  }
+
+  // ---------- arena effects
+  // Marks a spot that is struck t ticks later. side: the side it hits, or -1 for both.
+  function mark(S, kind, x, y, r, t, dmg, side, frz) {
+    S.marks.push({ x, y, r, t, T: t, dmg, side, kind, frz: frz || 0 });
+    S.ev.push({ e: 'mark', kind, x, y, r, t });
+  }
+  function updMarks(S) {
+    S.marks = S.marks.filter(m => {
+      if (--m.t > 0) return true;
+      for (let p = 0; p < 2; p++)
+        if (m.side < 0 || m.side === p) area(S, 1 - p, m.x, m.y, m.r, m.dmg, { tg: 'ag', tmul: 0.35, frz: m.frz, knock: !m.frz });
+      S.ev.push({ e: 'strike', kind: m.kind, x: m.x, y: m.y, r: m.r });
+      return false;
+    });
+  }
+  // Starts and runs the effect of the region the arena is in.
+  function updArena(S) {
+    const f = S.fx;
+    if (f) {
+      if (f.k === 'lava' && f.on && f.t % 10 === 0)
+        for (const e of S.ents)
+          if (
+            e.k === 'troop' &&
+            !e.air &&
+            !e.boss &&
+            e.y > RY0 - 0.4 &&
+            e.y < RY1 + 0.4 &&
+            Math.abs(e.x - BR[f.lane]) < BRW + 0.7
+          ) {
+            hurt(S, e, 80);
+            if (e.slow < 20) e.slow = 20;
+          }
+      if (--f.t > 0) return;
+      if (!f.on) {
+        f.on = true;
+        f.t = f.k === 'lava' ? 50 : 7 * TICK;
+        S.ev.push({ e: 'arena', k: f.k, on: true, lane: f.lane });
+      } else {
+        S.ev.push({ e: 'arena', k: f.k, on: false, lane: f.lane });
+        S.fx = null;
+      }
+      return;
+    }
+    if (S.arena !== 'lava' && S.arena !== 'desert' && S.arena !== 'stone') return;
+    if (--S.fxT > 0) return;
+    if (S.arena === 'stone') {
+      S.fxT = 11 * TICK;
+      mark(S, 'rock', 2 + rng(S) * 14, 5 + rng(S) * 22, 1.7, 2 * TICK, 240, -1);
+      return;
+    }
+    S.fxT = (S.arena === 'lava' ? 20 : 21) * TICK;
+    S.fx = { k: S.arena, on: false, t: 2.5 * TICK, lane: Math.floor(rng(S) * BR.length) };
+    S.ev.push({ e: 'arenawarn', k: S.arena, lane: S.fx.lane });
+  }
+
+  // ---------- bosses
+  // One tick of a boss on top of ordinary walking and hitting. Returns true if it does nothing else this tick.
+  function bossTick(S, u) {
+    const d = UNITS[u.card];
+    // at two thirds and one third of its health it is driven back to the far side, and comes back angrier
+    if (u.phase < 2 && u.hp < u.maxHp * (u.phase ? 1 / 3 : 2 / 3)) {
+      u.phase++;
+      u.back = 5 * TICK;
+      u.tgt = 0;
+      u.wind = 0;
+      S.ev.push({ e: 'bossphase', id: u.id, x: u.x, y: u.y, n: u.phase });
+      summon(S, u, 'brute', 2);
+    }
+    if (u.back > 0) {
+      u.back--;
+      if (u.y > 5) u.y = Math.max(5, u.y - 0.2);
+      u.x += (9 - u.x) * 0.03;
+      u.fx = 0;
+      u.fy = 1;
+      return true;
+    }
+    if (--u.actT <= 0) {
+      u.actT = Math.round((d.actEvery - u.phase) * TICK);
+      bossAct(S, u, d, d.acts[u.act++ % d.acts.length]);
+    }
+    return false;
+  }
+  function summon(S, u, uid, n) {
+    const f = FORM[n] || FORM[4],
+      ids = [];
+    for (let i = 0; i < f.length; i++) {
+      const s = mkUnit(S, u.owner, uid, u.x + f[i][0] * 2.4, u.y + 1.8 + f[i][1], 10);
+      clampPos(s);
+      riverFix(s, true);
+      ids.push(s.id);
+    }
+    S.ev.push({ e: 'summon', id: u.id, x: u.x, y: u.y + 1.5, ids });
+  }
+  function bossAct(S, u, d, act) {
+    S.ev.push({ e: 'bossact', id: u.id, act, x: u.x, y: u.y });
+    if (act === 'summon') summon(S, u, d.minion, d.minions);
+    else if (act === 'roar') {
+      // shoves everyone near it away and drives its helpers on
+      for (const e of S.ents) {
+        if (e.hp <= 0 || e.k !== 'troop' || e === u) continue;
+        if (e.owner === u.owner) {
+          e.rage = Math.max(e.rage, 5 * TICK);
+          continue;
+        }
+        const dx = e.x - u.x,
+          dy = e.y - u.y,
+          l = Math.sqrt(dx * dx + dy * dy);
+        if (l > 5 || l < 0.001) continue;
+        e.x += (dx / l) * 1.6;
+        e.y += (dy / l) * 1.6;
+        e.stun = Math.max(e.stun, TICK);
+        clampPos(e);
+        riverFix(e, true);
+      }
+    } else {
+      // three marked spots: on troops or buildings of the players, or on their towers when freezing
+      const pool = S.ents.filter(e => e.owner !== u.owner && e.hp > 0 && (act === 'freeze' ? e.k === 'tower' : e.k !== 'tower'));
+      for (let i = 0; i < (act === 'freeze' ? 2 : 3); i++) {
+        const e = pool.length ? pool.splice(Math.floor(rng(S) * pool.length), 1)[0] : null;
+        const x = e ? e.x : 2 + rng(S) * 14,
+          y = e ? e.y : 18 + rng(S) * 8;
+        if (act === 'freeze') mark(S, 'ice', x, y, 2, 2 * TICK, 120, 0, 4 * TICK);
+        else mark(S, d.n === 'Cinderhulk' ? 'fire' : 'rock', x, y, 1.8, 2 * TICK, 420, 0);
       }
     }
   }
@@ -963,10 +1294,10 @@ const Sim = (() => {
       S.ev.push({ e: 'spell', type: sp.type, x: sp.x, y: sp.y, owner: sp.owner, ids: us.map(u => u.id) });
       return false;
     }
-    if (d.heal) heal(S, sp.owner, sp.x, sp.y, d.rad, Math.round(d.heal * S.players[sp.owner].mul.dmg));
+    if (d.heal) heal(S, sp.owner, sp.x, sp.y, d.rad, Math.round(d.heal * S.players[sp.owner].mul.dmg * tod(S, sp.type, 'heal')));
     else if (d.rage) enrage(S, sp.owner, sp.x, sp.y, d.rad, Math.round(d.rage * TICK));
     else
-      area(S, sp.owner, sp.x, sp.y, d.rad, d.dmg, {
+      area(S, sp.owner, sp.x, sp.y, d.rad, d.dmg * tod(S, sp.type, 'dmg') * (1 + 0.2 * perk(S, sp.owner, 'ember')), {
         tg: 'ag',
         tmul: d.tmul,
         stun: d.stun ? Math.round(d.stun * TICK) : 0,
@@ -991,7 +1322,7 @@ const Sim = (() => {
       for (let j = i + 1; j < n; j++) {
         const b = tr[j];
         if (a.air !== b.air) continue;
-        if ((a.card === 'boar' && a.y > RY0 && a.y < RY1) || (b.card === 'boar' && b.y > RY0 && b.y < RY1)) continue;
+        if ((wades(a) && a.y > RY0 && a.y < RY1) || (wades(b) && b.y > RY0 && b.y < RY1)) continue;
         const dx = b.x - a.x,
           dy = b.y - a.y,
           rs = (a.r + b.r) * 0.9;
@@ -1074,10 +1405,18 @@ const Sim = (() => {
       } else {
         S.players[other].crowns++;
         wake(S, e.owner);
+        if (perk(S, other, 'salvage')) S.players[other].e = Math.min(EMAX, S.players[other].e + 4 * EU);
+        if (S.feat.power)
+          for (let p = 0; p < S.players.length; p++)
+            if (teamOf(p) === e.owner) {
+              S.players[p].lost = e.lane;
+              owe(S, p);
+            }
       }
       S.ev.push({ e: 'towerdown', owner: e.owner, king: e.king, x: e.x, y: e.y, lane: e.lane });
       return;
     }
+    if (e.boss) S.bossDead = true;
     S.ev.push({ e: 'death', id: e.id, card: e.card, x: e.x, y: e.y, owner: e.owner, air: e.air, k: e.k });
     if (d && d.deathSpawn) {
       const f = FORM[d.deathSpawn] || FORM[4];
@@ -1131,7 +1470,7 @@ const Sim = (() => {
       pe = S.rules && S.rules.erate;
     for (let pi = 0; pi < S.players.length; pi++) {
       const P = S.players[pi];
-      P.e += pe ? add * pe[pi] : add;
+      P.e += (pe ? add * pe[teamOf(pi)] : add) * (1 + 0.07 * perk(S, pi, 'well'));
       if (P.e > EMAX) P.e = EMAX;
     }
     // story rule: a storm that strikes a random point of the arena every few seconds (hits both sides)
@@ -1141,6 +1480,9 @@ const Sim = (() => {
       for (const pp of [0, 1]) area(S, pp, x, y, 1.6, 95, { tg: 'ag', tmul: 0.35, stun: Math.round(0.5 * TICK) });
       S.ev.push({ e: 'storm', x, y });
     }
+    if (S.feat.arena) updArena(S);
+    if (S.marks.length) updMarks(S);
+    if (S.br) updBridges(S);
     for (const e of S.ents) {
       e.px = e.x;
       e.py = e.y;
@@ -1176,6 +1518,16 @@ const Sim = (() => {
     const c0 = S.players[0].crowns,
       c1 = S.players[1].crowns;
     S.tick++;
+    if (S.boss) {
+      // beat the boss before the clock runs out or the castle falls. Crowns: one, plus one per tower still up.
+      if (S.bossDead) {
+        S.players[0].crowns = 1 + S.ents.filter(e => e.k === 'tower' && !e.king).length;
+        end(S, 0, 'boss');
+      } else if (c1 > S.lanes) end(S, 1, 'king');
+      else if (S.tick >= S.regT) end(S, 1, 'time');
+      else if (S.tick === S.x2T) S.ev.push({ e: 'x2' });
+      return;
+    }
     const all = S.lanes + 1; // every tower: only a fallen king gives that many crowns
     if (c0 >= all || c1 >= all) {
       end(S, c0 >= all ? 0 : 1, 'king');
@@ -1231,6 +1583,9 @@ const Sim = (() => {
     mix(S.players[1].e);
     mix(S.ents.length);
     mix(S.projs.length);
+    mix(S.fxT);
+    if (S.players[2]) mix(S.players[2].e);
+    if (S.br) for (const b of S.br) mix(b.w * 1000 + b.c + b.d);
     for (const e of S.ents) {
       mix(e.id);
       mix(Math.round(e.hp * 10) + (e.shield | 0));
@@ -1272,5 +1627,8 @@ const Sim = (() => {
     sideOf,
     towerAlive,
     inTowerFoot,
+    teamOf,
+    phase,
+    hidden,
   };
 })();

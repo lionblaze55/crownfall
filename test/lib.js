@@ -10,7 +10,32 @@ function load(seed = 1) {
   let q = seed;
   const random = () => (q = (q * 16807) % 2147483647) / 2147483647;
   const ctx = vm.createContext({ console, Math: Object.assign(Object.create(Math), { random }) });
-  const names = ['CARDS', 'CARD_IDS', 'UNITS', 'STAGES', 'DEFAULT_DECK', 'TICK', 'Sim', 'AIPlayer', 'LANE_SETS', 'BR'];
+  const names = [
+    'CARDS',
+    'CARD_IDS',
+    'UNITS',
+    'STAGES',
+    'DEFAULT_DECK',
+    'TICK',
+    'Sim',
+    'AIPlayer',
+    'LANE_SETS',
+    'BR',
+    'REGIONS',
+    'BOSSES',
+    'BOSS_LEN',
+    'POWER_IDS',
+    'PERK_IDS',
+    'PERKS',
+    'WHEN',
+    'THICKETS',
+    'BRIDGE',
+    'ARENA_FX',
+    'POWERS',
+    'regionOf',
+    'stageFeat',
+    'ALL_FEAT',
+  ];
   const source = ['data.js', 'story.js', 'sim.js', 'ai.js']
     .map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'))
     .join('\n');
@@ -19,12 +44,13 @@ function load(seed = 1) {
   return ctx;
 }
 
-// Plays a whole match between two AI profiles. onTick(S) runs after every tick; log collects the commands.
+// Plays a whole match between two AI profiles (three in a boss fight: the third is the partner). onTick(S) runs after
+// every tick; log collects the commands.
 function playGame(ctx, decks, profiles, { onTick, log, ...options } = {}) {
   const S = ctx.Sim.create({ seed: 1, decks, ...options });
-  const bots = profiles.map((p, i) => new ctx.AIPlayer(i, p));
+  const bots = profiles.map((p, i) => new ctx.AIPlayer(ctx.Sim.teamOf(i), p, { seat: i }));
   while (!S.over) {
-    const commands = bots.map(b => ({ ...b.tick(S), p: b.p })).filter(c => c.c);
+    const commands = bots.map(b => ({ ...b.tick(S), p: b.seat })).filter(c => c.c);
     if (log) log.push(commands);
     S.ev = [];
     ctx.Sim.step(S, commands);

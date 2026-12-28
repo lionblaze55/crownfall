@@ -19,6 +19,7 @@ src/                the game
   net.js            connections between two players
   game.js           runs a battle
   updates.js        update popup
+  modes.js          draft, Gauntlet, boss fights and the comeback buttons
   ui.js             menus, saves, levels, story scenes, the tutorial, start-up
 app/                the Android app
   MainActivity.kt   the screen with the game in it
@@ -50,6 +51,9 @@ trigonometry, and anything that depends on object order.
 A card you play is stamped with a tick a few ticks ahead. Neither phone runs a tick until it has both players' commands
 for it. Every 40 ticks they compare a hash of the state. If the hashes ever differ, the host sends its state over and
 the guest continues from that.
+
+In a boss fight both players are on side 0. The host is in seat 0 and also runs the bot that plays the boss's helpers,
+sending their cards along with its own. The guest is in seat 2. `teamOf` in `sim.js` turns a seat into a side.
 
 ## Between the page and Android
 

@@ -15,7 +15,7 @@ ORDER = [
     "data.js", "story.js",                                      # game data
     "sim.js", "ai.js",                                          # rules and computer opponent
     "art.js", "paint.js", "gl.js", "art3d.js", "render.js",     # graphics
-    "audio.js", "net.js", "game.js", "updates.js", "ui.js",     # sound, multiplayer, battle, menus
+    "audio.js", "net.js", "game.js", "updates.js", "ui.js", "modes.js",  # sound, multiplayer, battle, menus
 ]
 
 

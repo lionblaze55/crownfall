@@ -1,10 +1,9 @@
-// Writes the tables in docs/Cards.md from src/data.js. Run it after changing a card:
+// Writes the tables in docs/ (cards, twists, perks, bosses) from src/data.js. Run it after changing any of them:
 //   node tools/cards-page.js
 const fs = require('fs'),
   path = require('path');
 const { ROOT, load } = require('../test/lib.js');
-const { CARDS, STAGES } = load();
-const file = path.join(ROOT, 'docs', 'Cards.md');
+const { CARDS, STAGES, UNITS, WHEN, ARENA_FX, POWERS, PERKS, BOSSES, REGIONS } = load();
 const TARGET = { g: 'ground', ag: 'air and ground', b: 'buildings' };
 
 const from = id => {
@@ -45,8 +44,46 @@ const tables = {
     d.d,
   ]),
 };
-let page = fs.readFileSync(file, 'utf8');
-for (const [name, text] of Object.entries(tables))
-  page = page.replace(new RegExp(`(<!-- ${name} -->\n)[\\s\\S]*?(\n<!-- end -->)`), (_, a, b) => `${a}\n${text}\n${b}`);
-fs.writeFileSync(file, page);
-console.log('updated docs/Cards.md');
+const rows = (head, list) => [head, head.map(() => '---'), ...list].map(l => `| ${l.join(' | ')} |`).join('\n');
+const listOf = (what, o) =>
+  rows(
+    [what, 'What it does'],
+    Object.values(o).map(x => [`**${x.n}**`, x.d]),
+  );
+const REGION_NAME = id => REGIONS.find(r => r.id === id).name;
+const pages = {
+  'Cards.md': {
+    ...tables,
+    night: rows(
+      ['Card', 'Change'],
+      Object.keys(WHEN)
+        .filter(id => CARDS[id])
+        .map(id => [`**${CARDS[id].n}**`, WHEN[id].d]),
+    ),
+  },
+  'How-to-play.md': {
+    arenas: rows(
+      ['Region', 'Effect', 'What it does'],
+      Object.entries(ARENA_FX).map(([id, x]) => [REGION_NAME(id), `**${x.n}**`, x.d]),
+    ),
+    powers: listOf('Power', POWERS),
+  },
+  'Game-modes.md': {
+    perks: rows(
+      ['Perk', 'What it does', 'How often'],
+      Object.values(PERKS).map(x => [`**${x.n}**`, x.d, x.max === 1 ? 'once' : `up to ${x.max} times`]),
+    ),
+    bosses: rows(
+      ['Boss', 'Health', 'What to expect'],
+      Object.entries(BOSSES).map(([id, b]) => [`**${UNITS[id].n}**`, UNITS[id].hp, b.d]),
+    ),
+  },
+};
+for (const [name, parts] of Object.entries(pages)) {
+  const file = path.join(ROOT, 'docs', name);
+  let page = fs.readFileSync(file, 'utf8');
+  for (const [part, text] of Object.entries(parts))
+    page = page.replace(new RegExp(`(<!-- ${part} -->\n)[\\s\\S]*?(<!-- end -->)`), (_, a, b) => `${a}\n${text}\n\n${b}`);
+  fs.writeFileSync(file, page);
+  console.log('updated docs/' + name);
+}

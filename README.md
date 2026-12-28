@@ -1,8 +1,8 @@
 # Crownfall
 
 A lane battler for Android and the browser. Play cards to send troops over two bridges, knock down your opponent's towers
-and keep yours standing. There's a campaign with a story, bots to practise on, and battles with friends by room code or on
-the same Wi-Fi.
+and keep yours standing. There's a campaign with a story, bots to practise on, boss fights for two, and battles with friends by
+room code or on the same Wi-Fi.
 
 **[Play in the browser](https://lionblaze55.github.io/crownfall/play/)** ·
 **[Download](https://lionblaze55.github.io/crownfall/download.html)** ·
@@ -16,6 +16,9 @@ the same Wi-Fi.
 - 40 cards: troops, buildings and spells. You start with eight and unlock the rest by playing: every match gives XP, and
   campaign stages hand out cards too.
 - A 30-stage campaign in three acts, across six regions.
+- Night falls halfway through a battle, bridges break, arenas have a mind of their own, and losing a tower lets you pick a
+  comeback power. You can switch any of that off.
+- Gauntlet runs, drafted decks, and boss fights for two players.
 - Multiplayer by room code over the internet, or on local Wi-Fi without internet.
 - Skirmishes against random bots, and custom battles with your own match length, mana rate, starting mana and arena.
 - A tutorial in the first campaign stage.

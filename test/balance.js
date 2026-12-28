@@ -23,7 +23,16 @@ if (what === 'campaign') {
     for (let g = 0; g < games; g++) {
       ctx.reseed(900 + g * 7 + i);
       const mods = [{ hp: 1, dmg: 1 }, stage.mul];
-      won += score(playGame(ctx, [deck(i), stage.deck], [DECENT, stage.ai], { seed: 50 + g * 13 + i, mods, rules: stage.rules }));
+      won += score(
+        playGame(ctx, [deck(i), stage.deck], [DECENT, stage.ai], {
+          seed: 50 + g * 13 + i,
+          mods,
+          rules: stage.rules,
+          len: stage.len,
+          feat: ctx.stageFeat(i),
+          arena: ctx.regionOf(stage.theme).id,
+        }),
+      );
     }
     console.log(String(i + 1).padStart(2), percent(won / games), '#'.repeat((won / games) * 40), stage.name);
   });
@@ -48,7 +57,7 @@ if (what === 'campaign') {
   for (let g = 0; g < games; g++) {
     const decks = [randomDeck(), randomDeck()];
     ctx.reseed(1 + g);
-    const s = score(playGame(ctx, decks, [DECENT, DECENT], { seed: 1 + g }));
+    const s = score(playGame(ctx, decks, [DECENT, DECENT], { seed: 1 + g, feat: ctx.ALL_FEAT, arena: ctx.REGIONS[g % 6].id }));
     decks.forEach((d, p) => d.forEach(c => ((stats[c] ??= { n: 0, w: 0 }).n++, (stats[c].w += p ? 1 - s : s))));
   }
   for (const [c, v] of Object.entries(stats).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n))

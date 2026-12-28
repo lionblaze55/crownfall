@@ -24,9 +24,9 @@ STAGES.push(
   { act: 3, name: 'Warden Cinder', title: 'Thunderhead Pass', theme: 'storm', deck: ['colossus', 'pyro', 'rocket', 'mortar', 'valkyrie', 'zap', 'knight', 'archers'], ai: { think: 0.43, react: 0.34, err: 0.02, aggro: 6.9, jitter: 0.2, smart: 0.95 }, mul: { hp: 1.01, dmg: 1.01 }, rules: { storm: 9 }, reward: [], av: { skin: '#b07a5a', hair: '#3a3a44', helm: 'feather', beard: true, coat: '#3a4450', eyes: 'angry' }, quote: 'The storm takes a tower from both of us. I can spare one.', taunts: ['Thunder!', 'Hold fast.', 'Good timing.', 'Gah.'] },
   { act: 3, name: 'The Pale Choir', title: 'Frozen Hollow', theme: 'snow', deck: ['freeze', 'sprite', 'hexwitch', 'mend', 'ironclad', 'rifleman', 'bats', 'tomb'], ai: { think: 0.41, react: 0.32, err: 0.02, aggro: 6.9, jitter: 0.2, smart: 0.96 }, mul: { hp: 1.04, dmg: 1.04 }, reward: [], av: { skin: '#eef4ff', hair: '#ffffff', helm: 'hood', beard: false, coat: '#8aa0c8', eyes: 'cold' }, quote: 'Sing with us. Softly. Forever.', taunts: ['Hush.', 'Sing!', 'Lovely voice.', 'Off-key.'] },
   { act: 3, name: 'The Ashen Herald', title: 'Magma Rift', theme: 'lava', deck: ['pump', 'colossus', 'ramcrew', 'fireball', 'rocket', 'gargoyle', 'brutes', 'zap'], ai: { think: 0.39, react: 0.3, err: 0.015, aggro: 6.8, jitter: 0.18, smart: 0.97 }, mul: { hp: 0.97, dmg: 0.97 }, rules: { erate: [1, 1.12] }, reward: [], av: { skin: '#6a5a5a', hair: '#ff8a3c', helm: 'flame', beard: false, coat: '#2a1a1a', eyes: 'fire' }, quote: 'I announce the end of things. Today, it is you.', taunts: ['Hear me!', 'Ash!', 'Noted.', 'Cinders.'] },
-  { act: 3, name: 'Gravelord Umber', title: 'Shattered Throne', theme: 'royal', deck: ['ramcrew', 'giant', 'hexwitch', 'lancer', 'blight', 'fireball', 'whelp', 'sprite'], ai: { think: 0.37, react: 0.28, err: 0.01, aggro: 6.8, jitter: 0.16, smart: 0.98 }, mul: { hp: 1.16, dmg: 1.16 }, reward: [], av: { skin: '#a8a0b0', hair: '#5a4a6a', helm: 'crown', beard: true, coat: '#3a2a4a', eyes: 'hollow' }, quote: 'Aurelian kept the throne warm for me.', taunts: ['Kneel.', 'Mine!', 'Bold.', 'Insolent.'] },
-  { act: 3, name: 'The Eclipse Knight', title: 'The Last Bridge', theme: 'eclipse', deck: ['ironclad', 'lancer', 'boar', 'rifleman', 'freeze', 'zap', 'cannon', 'bats'], ai: { think: 0.34, react: 0.26, err: 0.0, aggro: 6.7, jitter: 0.14, smart: 1 }, mul: { hp: 0.97, dmg: 0.97 }, rules: { storm: 11, erate: [1, 1.08] }, reward: [], av: { skin: '#5a5070', hair: '#1a1622', helm: 'horned', beard: false, coat: '#1a1424', eyes: 'void' }, quote: 'Only one of us crosses this bridge.', taunts: ['Halt.', 'Fall!', 'Worthy.', '...'] },
-  { act: 3, name: 'The Hollow King', title: 'Throne of the Eclipse', theme: 'eclipse', deck: ['colossus', 'hexwitch', 'ramcrew', 'whelp', 'blight', 'freeze', 'gargoyle', 'mortar'], ai: { think: 0.3, react: 0.22, err: 0.0, aggro: 6.6, jitter: 0.12, smart: 1 }, mul: { hp: 1.04, dmg: 1.04 }, rules: { storm: 10, erate: [1, 1.1], towerHp: [1, 1.25], startE: [7, 5] }, reward: [], av: { kind: 'hollow', skin: '#3a3354', hair: '#1a1622', helm: 'crown', beard: false, coat: '#16122a', eyes: 'void' }, quote: 'Seven shards. One crown. No sun.', taunts: ['Kneel.', 'DARK.', 'Hm.', 'Impossible.'] },
+  { act: 3, name: 'Gravelord Umber', title: 'Shattered Throne', theme: 'royal', deck: ['ramcrew', 'giant', 'hexwitch', 'lancer', 'blight', 'fireball', 'whelp', 'sprite'], ai: { think: 0.37, react: 0.28, err: 0.01, aggro: 6.8, jitter: 0.16, smart: 0.98 }, mul: { hp: 1.08, dmg: 1.08 }, reward: [], av: { skin: '#a8a0b0', hair: '#5a4a6a', helm: 'crown', beard: true, coat: '#3a2a4a', eyes: 'hollow' }, quote: 'Aurelian kept the throne warm for me.', taunts: ['Kneel.', 'Mine!', 'Bold.', 'Insolent.'] },
+  { act: 3, name: 'The Eclipse Knight', title: 'The Last Bridge', theme: 'eclipse', deck: ['ironclad', 'lancer', 'boar', 'rifleman', 'freeze', 'zap', 'cannon', 'bats'], ai: { think: 0.34, react: 0.26, err: 0.0, aggro: 6.7, jitter: 0.14, smart: 1 }, mul: { hp: 0.96, dmg: 0.96 }, rules: { storm: 11, erate: [1, 1.08] }, reward: [], av: { skin: '#5a5070', hair: '#1a1622', helm: 'horned', beard: false, coat: '#1a1424', eyes: 'void' }, quote: 'Only one of us crosses this bridge.', taunts: ['Halt.', 'Fall!', 'Worthy.', '...'] },
+  { act: 3, name: 'The Hollow King', title: 'Throne of the Eclipse', theme: 'eclipse', deck: ['colossus', 'hexwitch', 'ramcrew', 'whelp', 'blight', 'freeze', 'gargoyle', 'mortar'], ai: { think: 0.3, react: 0.22, err: 0.0, aggro: 6.6, jitter: 0.12, smart: 1 }, mul: { hp: 0.98, dmg: 0.98 }, rules: { storm: 10, erate: [1, 1.1], towerHp: [1, 1.25], startE: [7, 5] }, reward: [], av: { kind: 'hollow', skin: '#3a3354', hair: '#1a1622', helm: 'crown', beard: false, coat: '#16122a', eyes: 'void' }, quote: 'Seven shards. One crown. No sun.', taunts: ['Kneel.', 'DARK.', 'Hm.', 'Impossible.'] },
 );
 
 STAGES[0].len = 240; // the tutorial takes its time
@@ -47,6 +47,18 @@ for (const st of STAGES)
 for (const c of CARD_IDS) if (UNLOCK_ORDER.indexOf(c) < 0 && START_CARDS.indexOf(c) < 0) UNLOCK_ORDER.push(c);
 const XP_LEVEL = 100, // experience per level
   LEVEL_CARDS = 2; // cards unlocked by each new level
+
+// The rule twists a campaign stage plays with. They come in one at a time, so there's one new thing to learn per stage.
+const ALL_FEAT = { day: true, arena: true, bridge: true, power: true };
+const FEAT_FROM = { day: 1, power: 2, arena: 3, bridge: 4 }; // first stage (0-based) that has each
+function stageFeat(i) {
+  return {
+    day: i >= FEAT_FROM.day,
+    power: i >= FEAT_FROM.power,
+    arena: i >= FEAT_FROM.arena,
+    bridge: i >= FEAT_FROM.bridge,
+  };
+}
 
 // --- regions of the realm: every arena belongs to one
 // prettier-ignore

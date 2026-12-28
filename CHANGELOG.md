@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.10.0
+
+- **Day and night.** When double mana starts, the sun goes down. A few cards change with it: Longbows and the Sunlance
+  are stronger by day, skeletons, Gargoyles and Duskwings by night. Their cards show a sun or a moon.
+- **Arenas that do something.** Lava washes over the bridges, ice is slippery, sandstorms shorten long ranges, boulders
+  fall on stone, thickets hide troops in the forest, and the sun never rises in the Hollow.
+- **Bridges break.** Heavy troops wear them down. A worn-out bridge falls for 15 seconds and everyone takes the other one.
+- **Comeback powers.** Lose a tower and you pick one of three powers, such as a barricade, a quake or four mana.
+- **Gauntlet.** Start with a plain deck and fight bot after bot. Every win gives you a new card or a perk, and one loss
+  ends the run.
+- **Boss fights for two.** Hold one castle together against a giant, with a friend or a bot beside you. There are three.
+- **Draft.** Take turns picking from the same 18 cards, against a bot or a friend.
+- The campaign brings in one twist at a time over the first five stages. In custom battles and against friends you can
+  switch each of them off.
+
+For multiplayer, both players need to update.
+
 ## 1.9.1
 
 - **Deck presets.** The deck builder keeps five decks. The one you leave selected is the one you play with.

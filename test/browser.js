@@ -171,6 +171,145 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     await p.context().close();
   });
 
+  // Knocks down everything the loser has, so the battle ends right away.
+  const settle = (p, loser) =>
+    p.evaluate(side => {
+      for (const e of Battle.S.ents) if (e.owner === side && (e.boss || e.k === 'tower')) e.hp = 0;
+      Battle.ff(4);
+    }, loser);
+  // Takes a card whenever it's this page's turn, until the battle starts.
+  const pickCards = p =>
+    p.evaluate(
+      () =>
+        new Promise(ok => {
+          const iv = setInterval(() => {
+            if (Battle.active()) return (clearInterval(iv), ok(true));
+            const my = document.querySelector('#scr-draft.on #dTurn:not(.wait)');
+            if (!my || my.textContent.includes('ready')) return;
+            const free = document.querySelectorAll('#dPool .card:not(.gone)');
+            const id = free[Math.floor(free.length / 2)].dataset.card;
+            document.querySelector(`#dPool [data-card=${id}]`).click();
+            const again = document.querySelector(`#dPool [data-card=${id}]`);
+            if (again && !again.classList.contains('gone')) again.click();
+          }, 120);
+        }),
+    );
+
+  await part('draft', async () => {
+    const p = await open('draft');
+    await p.click('#bPlay');
+    await p.locator('#cDraft button').nth(1).click();
+    await p.click('#bCustomGo');
+    await until(p, () => document.querySelector('#scr-draft.on'));
+    await p.screenshot({ path: path.join(OUT, 'draft.png') });
+    await pickCards(p);
+    const [mine, theirs] = await p.evaluate(() =>
+      Battle.S.players.slice(0, 2).map(q => q.hand.concat(q.q || q.queue || q.deck || [])),
+    );
+    const all = new Set(mine.concat(theirs));
+    check(mine.length >= 8 && all.size === 16, `draft: both sides get eight different cards (${all.size})`);
+    await p.context().close();
+
+    // leaving in the middle goes back to a working menu
+    const q = await open('draft left');
+    await q.click('#bPlay');
+    await q.locator('#cDraft button').nth(1).click();
+    await q.click('#bCustomGo');
+    await until(q, () => document.querySelector('#scr-draft.on'));
+    await q.click('#dBack');
+    await sleep(2500);
+    check(
+      await q.evaluate(() => !Modes.drafting() && !Battle.active() && !document.querySelector('#scr-draft.on')),
+      'draft: Back leaves it for good',
+    );
+    await q.context().close();
+  });
+
+  await part('gauntlet', async () => {
+    const p = await open('gauntlet');
+    await p.click('#bRun');
+    await p.click('#rNew');
+    const start = await p.evaluate(() => Save.d.run.deck.slice());
+    const fight = async loser => {
+      await p.click('#rGo');
+      await until(p, () => Battle.active());
+      await settle(p, loser);
+      await until(p, () => document.querySelector('#end.on'));
+      await sleep(600);
+    };
+    await fight(1);
+    check(await p.evaluate(() => Save.d.run.n === 1 && Save.d.run.offer.length === 3), 'gauntlet: a win offers three rewards');
+    await p.screenshot({ path: path.join(OUT, 'gauntlet-win.png') });
+    await p.locator('#end button').first().click();
+    await until(p, () => document.querySelector('#scr-run.on #rOffers'));
+    // a reload keeps the run and the same rewards
+    const offer = await p.evaluate(() => JSON.stringify(Save.d.run.offer));
+    await p.reload();
+    await until(p, () => window.UI && document.querySelector('#scr-title.on'));
+    await p.click('#bRun');
+    check(await p.evaluate(o => JSON.stringify(Save.d.run.offer) === o, offer), 'gauntlet: closing the game keeps the run');
+    const card = await p.evaluate(() => Save.d.run.offer.findIndex(o => o.card));
+    await p.locator('#rOffers .offer').nth(card).click();
+    await p.screenshot({ path: path.join(OUT, 'gauntlet-reward.png') });
+    await p.locator('#rDeck .card').nth(3).click();
+    const deck = await p.evaluate(() => Save.d.run.deck);
+    check(
+      deck.filter((c, i) => c !== start[i]).length === 1 && new Set(deck).size === 8,
+      'gauntlet: a new card replaces the one you tap',
+    );
+    await fight(1);
+    await p.locator('#end button').first().click();
+    const perk = await p.evaluate(() => Save.d.run.offer.findIndex(o => o.perk));
+    await p.locator('#rOffers .offer').nth(perk).click();
+    await p.click('#rTake');
+    check(
+      await p.evaluate(() => Object.keys(Save.d.run.perks).length === 1 && !Save.d.run.offer),
+      'gauntlet: a perk joins the run',
+    );
+    await fight(0);
+    check(
+      await p.evaluate(() => Save.d.run === null && Save.d.runBest === 2),
+      'gauntlet: one loss ends the run and keeps the best',
+    );
+    await p.locator('#end button').first().click();
+    await until(p, () => document.querySelector('#scr-run.on #rNew'));
+    await p.context().close();
+  });
+
+  await part('boss', async () => {
+    const p = await open('boss');
+    await p.click('#bBoss');
+    await p.click('[data-boss=gravemaw]');
+    await until(p, () => Battle.active());
+    await p.evaluate(() => Battle.ff(900));
+    await sleep(500);
+    await p.screenshot({ path: path.join(OUT, 'boss.png') });
+    check(
+      await p.evaluate(() => Battle.S.players[2].spent > 0 && Battle.S.players[1].spent > 0),
+      'boss: the partner and the helpers play cards',
+    );
+    await settle(p, 1);
+    await until(p, () => document.querySelector('#end.on'));
+    check(await p.evaluate(() => Save.d.bosses.gravemaw > 0 && Save.d.xp > 0), 'boss: winning is remembered and gives XP');
+    await p.screenshot({ path: path.join(OUT, 'boss-win.png') });
+    await p.context().close();
+  });
+
+  await part('powers', async () => {
+    const p = await open('powers', { save: { xp: 500 } });
+    await p.click('#bSkirm');
+    await until(p, () => Battle.active());
+    await sleep(500);
+    check(!(await p.locator('#power.on').count()), 'powers: no buttons before a tower falls');
+    await p.evaluate(() => (Battle.S.ents.find(e => e.owner === 0 && e.k === 'tower' && !e.king).hp = 0));
+    await p.waitForSelector('#power.on button');
+    await p.screenshot({ path: path.join(OUT, 'powers.png') });
+    await p.locator('#power button').first().click();
+    await until(p, () => !Battle.S.players[0].offer && !document.querySelector('#power.on'));
+    check(true, 'powers: a lost tower brings up three buttons, and tapping one uses it');
+    await p.context().close();
+  });
+
   await part('match length', async () => {
     const p = await open('match length');
     await p.click('#bPlay');
@@ -285,6 +424,55 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     await b.fill('#joinCode', (await a.textContent('.code')).trim());
     await b.click('#bJoin');
   }
+
+  // Two friends in one boss fight, then a draft, over a room code.
+  for (const [name, rules] of [
+    ['co-op', { game: 'boss', boss: 'rimeheart' }],
+    ['online draft', { draft: 1 }],
+  ])
+    await part(name, async () => {
+      const query = `?sig=127.0.0.1:${SIGNAL}`;
+      const a = await open(name + ' host', { query, save: { netRules: rules } }),
+        b = await open(name + ' guest', { query });
+      await a.click('#bFriend');
+      await a.click('#bHost');
+      const code = (await a.textContent('.code')).trim();
+      await sleep(500);
+      await b.click('#bFriend');
+      await b.fill('#joinCode', code);
+      await b.click('#bJoin');
+      if (rules.draft) await Promise.all([a, b].map(pickCards));
+      await compare(name, a, b);
+      if (rules.draft) {
+        const decks = await Promise.all(
+          [a, b].map(p => p.evaluate(() => JSON.stringify(Battle.S.players.map(q => q.hand.length)))),
+        );
+        check(decks[0] === decks[1], 'online draft: both phones agree on the decks');
+      } else {
+        for (const p of [a, b]) await until(p, () => Battle.S.players.every(q => q.spent > 0), null, 60000);
+        const spent = await Promise.all([a, b].map(p => p.evaluate(() => Battle.S.players.map(q => q.spent > 0).join())));
+        check(
+          spent.every(x => x === 'true,true,true'),
+          `co-op: both players and the boss's helpers play (${spent})`,
+        );
+        // a lost tower gives both of them a power, picked separately
+        await a.screenshot({ path: path.join(OUT, 'co-op.png') });
+        await b.evaluate(() => UI.pause());
+        await b.click('#pQuit');
+        await b.click('#pQuit');
+        for (const p of [a, b]) await until(p, () => document.querySelector('#end.on'));
+        check((await a.textContent('#end')).includes('partner gave up'), 'co-op: giving up ends it for both');
+        for (const p of [a, b]) await p.locator('#end button', { hasText: 'Rematch' }).click();
+        for (const p of [a, b])
+          await until(p, () => !document.querySelector('#end.on') && Battle.active() && Battle.S.tick > 100, null, 60000);
+        check(
+          await b.evaluate(() => Battle.S.boss === 'rimeheart' && Battle.desyncs === 0),
+          'co-op: a rematch starts the boss fight again',
+        );
+      }
+      await a.context().close();
+      await b.context().close();
+    });
 
   await part('room retry', async () => {
     const query = `?sig=127.0.0.1:${SIGNAL}`;

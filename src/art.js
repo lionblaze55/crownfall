@@ -1182,7 +1182,13 @@ const Art = (() => {
     const T = st.team;
     LW = 0.04;
     setTint(st.flash || 0, st.frz);
+    if (UNITS[id] && UNITS[id].boss) id = 'colossus'; // the 2D view borrows a look for the bosses
     switch (id) {
+      case 'wall':
+        for (let i = 0; i < 6; i++) FR(c, -0.95 + i * 0.32, -0.85, 0.28, 0.95, 0.06, i % 2 ? '#a8743e' : '#8a5c30');
+        FR(c, -1.0, -0.55, 2.0, 0.14, 0.03, '#5a3c22');
+        FR(c, -0.18, -0.6, 0.36, 0.3, 0.03, T.main);
+        break;
       case 'bats':
         bats(c, T, st);
         break;
@@ -1634,7 +1640,7 @@ const Art = (() => {
     const c = cv.getContext('2d'),
       W = cv.width,
       H = cv.height;
-    const d = CARDS[id];
+    const d = CARDS[id] || UNITS[id];
     // backdrop
     lowpolyBG(
       c,

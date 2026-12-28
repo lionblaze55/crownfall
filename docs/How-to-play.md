@@ -34,6 +34,49 @@ it's coming back. The small card on the left is the next one.
   Sky Bomber, Log Rammers) ignore troops completely.
 - Ground-only troops can't hit flyers. Check a card's details in the deck builder if you're not sure.
 
+## Twists
+
+The campaign brings these in one at a time over its first five stages. Skirmishes have all of them. In custom battles and
+against a friend you can switch each one off.
+
+**Day and night.** Night falls when double mana starts. Cards with a sun or moon in the corner of your hand are stronger
+or weaker because of it; the [card list](Cards.md#day-and-night) has the numbers.
+
+**Arena effects.** Each region has its own:
+
+<!-- arenas -->
+
+| Region | Effect | What it does |
+| --- | --- | --- |
+| Greenwood | **Thickets** | Ground troops in the thickets stay hidden until something comes close, or they attack. |
+| Sunscorch Desert | **Sandstorms** | Every half minute a sandstorm cuts everyone’s long range by a third for seven seconds. |
+| Frostreach | **Slippery ice** | Ground troops slide: they walk faster, but turn and stop late. |
+| Stonecrown Peaks | **Rockfall** | Boulders crash down now and then. A shadow shows where, two seconds ahead. |
+| Ember Wastes | **Lava surges** | Lava washes over one of the bridges every 25 seconds. It glows first, so stay off. |
+| The Hollow | **Endless night** | The sun never rises here. Night cards are always at their best. |
+
+<!-- end -->
+
+**Breakable bridges.** Every heavy troop that crosses a bridge wears it down, and you can see the cracks. Two
+Stonehulks or four Lancers are enough. It creaks for two seconds, then falls. Whoever is on it gets hurt, and everyone walks round by the other bridge
+until it's rebuilt 15 seconds later. The other bridge always holds in the meantime.
+
+**Comeback powers.** When you lose a tower, three of these appear above your hand. Pick one whenever you like; it costs no
+mana.
+
+<!-- powers -->
+
+| Power | What it does |
+| --- | --- |
+| **Mana Surge** | 4 mana at once |
+| **Barricade** | A wall in the broken lane |
+| **Rally** | Heal and speed up your troops |
+| **Quake** | Stun and hurt invaders |
+| **Masons** | Repair your towers by 20% |
+| **Castle Guard** | Three free Pavisers |
+
+<!-- end -->
+
 ## Tips
 
 - Waiting for ten mana wastes it. Something cheap at the back is better than nothing.
@@ -48,7 +91,7 @@ it's coming back. The small card on the left is the next one.
 **Skirmish** is a quick battle against a bot with a random deck, difficulty and arena.
 
 **Custom** lets you set the bot's difficulty and deck, the match length (1 to 8 minutes), the mana rate (half to triple),
-the starting mana and the arena. In a shorter or longer match, double mana still takes the last third, and overtime is a
+the starting mana, the arena, which twists are on, and whether you draft your decks. In a shorter or longer match, double mana still takes the last third, and overtime is a
 minute (half a minute in a one-minute match).
 
 ## The match menu

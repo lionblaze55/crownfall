@@ -26,6 +26,9 @@ const Save = {
       stars: {},
       beaten: 0,
       wins: 0,
+      run: null, // the Gauntlet run under way, see modes.js
+      runBest: 0,
+      bosses: {}, // most crowns per boss beaten
       set: { sfx: 1, mus: 1, vol: 30, shake: 1, hq: 1 },
     };
   },
@@ -178,6 +181,8 @@ const UI = (() => {
     if (id === 'friend') buildFriend();
     if (id === 'settings') buildSettings();
     if (id === 'play') buildPlay();
+    if (id === 'run') Modes.buildRun();
+    if (id === 'boss') Modes.buildBoss();
   }
   // Short message near the top of the screen.
   function toast(s, ms) {
@@ -242,7 +247,9 @@ const UI = (() => {
   // Experience for a finished match. Losing still counts, but not giving up in the first seconds.
   function xpFor(r, ctx, win, draw) {
     const played = r.S.tick >= 45 * TICK || r.S.reason === 'king';
-    if (r.mode === 'net') return !played ? 0 : win ? 100 : draw ? 70 : 60;
+    if (r.mode === 'net' && !ctx.boss) return !played ? 0 : win ? 100 : draw ? 70 : 60;
+    if (ctx.boss) return win ? 80 : played ? 25 : 0;
+    if (ctx.run) return win ? 30 : played ? 10 : 0;
     if (ctx.stage !== undefined) return ctx.stage < 0 ? 0 : win ? (ctx.stage >= Save.d.beaten ? 60 : 30) : played ? 10 : 0;
     return win ? 40 : played ? 15 : 0;
   }
@@ -296,11 +303,32 @@ const UI = (() => {
     if (!avCache[key]) avCache[key] = Art.avatar(av, 128, right ? 1 : 0);
     return { name, cv: avCache[key], right };
   }
+  // The rule twists, as the menus name them.
+  const TWISTS = {
+    day: {
+      n: 'Day and night',
+      d: 'Night falls with double mana. Some cards are stronger by day, others by night. A small sun or moon on a card shows its best time.',
+    },
+    arena: { n: 'Arena effects', d: 'Thickets, sandstorms, ice, rockfalls or lava, depending on the region.' },
+    bridge: { n: 'Breakable bridges', d: 'Heavy troops wear a bridge down until it falls for 15 seconds.' },
+    power: { n: 'Comeback powers', d: 'Lose a tower and you pick one of three powers to use at once.' },
+  };
   // The list of a stage's special rules, in words.
   function rulesHtml(st) {
-    const r = st.rules;
-    if (!r) return '';
-    const out = [];
+    const r = st.rules || {},
+      i = STAGES.indexOf(st),
+      f = stageFeat(i),
+      out = [];
+    for (const k of ['day', 'power', 'bridge'])
+      if (FEAT_FROM[k] === i) out.push(['good', '<b>New: ' + TWISTS[k].n + '.</b> ' + TWISTS[k].d]);
+    if (f.arena) {
+      const fx = ARENA_FX[regionOf(st.theme).id];
+      out.push([
+        FEAT_FROM.arena === i ? 'good' : '',
+        (FEAT_FROM.arena === i ? '<b>New: every region has its own effect.</b> ' : '') + fx.n + ': ' + fx.d,
+      ]);
+    }
+    if (!out.length && !st.rules) return '';
     if (r.storm) out.push(['', 'Storm: lightning strikes the field every ' + r.storm + 's, hurting both sides']);
     if (r.erate && r.erate[1] > 1) out.push(['', 'Enemy mana flows ' + Math.round((r.erate[1] - 1) * 100) + '% faster']);
     if (r.towerHp && r.towerHp[1] > 1)
@@ -706,6 +734,7 @@ const UI = (() => {
         oppSub: st.title,
         rules: st.rules || null,
         len: st.len,
+        feat: stageFeat(i),
         onEv: i === 0 ? Tut.onEv : null,
         onEnd: r => {
           Tut.stop();
@@ -773,7 +802,7 @@ const UI = (() => {
     storm: 'Thunderhead',
     eclipse: 'Eclipse',
   };
-  const CUSTOM_DEF = { diff: 'normal', rate: 1, start: 5, deck: 'random', arena: 'random', len: 180 };
+  const CUSTOM_DEF = { diff: 'normal', rate: 1, start: 5, deck: 'random', arena: 'random', len: 180, draft: 0, feat: ALL_FEAT };
   // A random deck that can actually win: something to push with, a damage spell, something that hits air, and a sensible
   // average cost.
   // pool: the cards to choose from (everything for bots, the unlocked ones for the player's Shuffle).
@@ -854,6 +883,7 @@ const UI = (() => {
         deck: 'random',
         arena: 'random',
         len: 180,
+        feat: ALL_FEAT,
       };
     else c = Object.assign({}, CUSTOM_DEF, cfg || {});
     const D = DIFF[c.diff] || DIFF.normal;
@@ -871,28 +901,40 @@ const UI = (() => {
       (ARENA_N[theme] || theme) +
       (c.len !== 180 ? ' · ' + c.len / 60 + ' min' : '') +
       (c.rate !== 1 ? ' · ×' + c.rate + ' mana' : '');
-    vsScreen(name, avc, skirm ? D.n + ' difficulty. ' + pickR(BOT_Q) : pickR(BOT_Q), () => {
-      Battle.start({
-        mode: 'ai',
-        me: 0,
-        seed: Math.floor(Math.random() * 1e9),
-        decks: [Save.d.deck, deck],
-        names: [Save.d.name, name],
-        mods: [
-          { hp: 1, dmg: 1 },
-          { hp: D.mul, dmg: D.mul },
-        ],
-        aiProf: Object.assign({}, D.ai, { taunts: ['Ha!', 'Nice!', 'Well played.', 'Oof.'] }),
-        theme,
-        oppAvatar: avc,
-        oppSub: sub,
-        erate: c.rate,
-        startE: c.start,
-        len: c.len,
-        onEnd: r => endScreen(r, { custom: true, skirm, cfg: c }),
+    const fight = decks =>
+      vsScreen(name, avc, skirm ? D.n + ' difficulty. ' + pickR(BOT_Q) : pickR(BOT_Q), () => {
+        Battle.start({
+          mode: 'ai',
+          me: 0,
+          seed: Math.floor(Math.random() * 1e9),
+          decks,
+          feat: c.feat,
+          names: [Save.d.name, name],
+          mods: [
+            { hp: 1, dmg: 1 },
+            { hp: D.mul, dmg: D.mul },
+          ],
+          aiProf: Object.assign({}, D.ai, { taunts: ['Ha!', 'Nice!', 'Well played.', 'Oof.'] }),
+          theme,
+          oppAvatar: avc,
+          oppSub: sub,
+          erate: c.rate,
+          startE: c.start,
+          len: c.len,
+          onEnd: r => endScreen(r, { custom: true, skirm, cfg: c }),
+        });
+        enterBattle();
       });
-      enterBattle();
-    });
+    if (c.draft)
+      Modes.draft({
+        seed: Math.floor(Math.random() * 1e9),
+        me: 0,
+        foe: name,
+        smart: D.ai.smart,
+        done: fight,
+        quit: () => show('play'),
+      });
+    else fight([Save.d.deck, deck]);
   }
   // Fills a row of option buttons bound to cfg[key].
   function segUI(id, cfg, key, opts, onChange) {
@@ -913,6 +955,30 @@ const UI = (() => {
       el.appendChild(b);
     }
   }
+  // Fills a row of switches for the rule twists in cfg.feat.
+  function twistUI(id, cfg) {
+    const el = $(id);
+    el.innerHTML = '';
+    cfg.feat = Object.assign({}, ALL_FEAT, cfg.feat || {});
+    for (const k of Object.keys(TWISTS)) {
+      const b = document.createElement('button');
+      b.textContent = TWISTS[k].n;
+      b.title = TWISTS[k].d;
+      b.classList.toggle('on', !!cfg.feat[k]);
+      b.onclick = () => {
+        cfg.feat[k] = !cfg.feat[k];
+        b.classList.toggle('on', cfg.feat[k]);
+        Save.save();
+        Sound.play('click');
+        toast(TWISTS[k].n + (cfg.feat[k] ? ' on. ' + TWISTS[k].d : ' off'), 3600);
+      };
+      el.appendChild(b);
+    }
+  }
+  const DRAFT_OPTS = [
+    [0, 'Your own deck'],
+    [1, 'Draft'],
+  ];
   const RATE_OPTS = [
       [0.5, '½×'],
       [1, '1×'],
@@ -934,7 +1000,10 @@ const UI = (() => {
   }
   // The saved match rules for playing a friend.
   function netCfg() {
-    return (Save.d.netRules = Object.assign({ rate: 1, start: 5, arena: 'random', len: 180 }, Save.d.netRules || {}));
+    return (Save.d.netRules = Object.assign(
+      { rate: 1, start: 5, arena: 'random', len: 180, draft: 0, game: 'versus', boss: 'gravemaw', feat: ALL_FEAT },
+      Save.d.netRules || {},
+    ));
   }
   // Changed match rules in a few words, for the VS screen.
   function rulesText(c) {
@@ -942,6 +1011,7 @@ const UI = (() => {
     if (c.rate !== 1) p.push('×' + c.rate + ' mana');
     if (c.start !== 5) p.push(c.start + ' starting mana');
     if (c.len && c.len !== 180) p.push(c.len / 60 + ' minutes');
+    if (c.feat) for (const k of Object.keys(TWISTS)) if (!c.feat[k]) p.push('no ' + TWISTS[k].n.toLowerCase());
     return p.join(' · ');
   }
   // Fills in the Custom screen.
@@ -962,6 +1032,10 @@ const UI = (() => {
       ['campaign', 'Campaign'],
     ]);
     segUI('cArena', cfg, 'arena', arenaOpts());
+    const own = () => ($('rowDeck').style.display = cfg.draft ? 'none' : '');
+    segUI('cDraft', cfg, 'draft', DRAFT_OPTS, own);
+    own();
+    twistUI('cTwist', cfg);
   }
   // Fills in the match rules on the friend screen.
   function buildRules() {
@@ -970,12 +1044,38 @@ const UI = (() => {
     segUI('fRate', cfg, 'rate', RATE_OPTS);
     segUI('fStart', cfg, 'start', START_OPTS);
     segUI('fArena', cfg, 'arena', arenaOpts());
+    segUI('fDraft', cfg, 'draft', DRAFT_OPTS);
+    twistUI('fTwist', cfg);
+    const kind = () => {
+      $('rowBoss').style.display = cfg.game === 'boss' ? '' : 'none';
+      $('rowVersus').style.display = cfg.game === 'boss' ? 'none' : '';
+    };
+    segUI(
+      'fGame',
+      cfg,
+      'game',
+      [
+        ['versus', 'Against each other'],
+        ['boss', 'Boss fight together'],
+      ],
+      kind,
+    );
+    segUI(
+      'fBoss',
+      cfg,
+      'boss',
+      Object.keys(BOSSES).map(b => [b, UNITS[b].n]),
+    );
+    kind();
     $('fStd').onclick = () => {
       Sound.play('click');
       cfg.rate = 1;
       cfg.start = 5;
       cfg.len = 180;
       cfg.arena = 'random';
+      cfg.draft = 0;
+      cfg.game = 'versus';
+      cfg.feat = Object.assign({}, ALL_FEAT);
       Save.save();
       buildRules();
     };
@@ -1011,6 +1111,9 @@ const UI = (() => {
     return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
   }
 
+  // Seconds as 1:05.
+  const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
   // ---------- end screen
   function endScreen(r, ctx) {
     const e = $('end');
@@ -1045,6 +1148,11 @@ const UI = (() => {
       if (SHARDS.indexOf(i) >= 0 && firstWin)
         rewardHtml += `<div class="up" style="color:var(--peach);font-size:13px">Sunfall shard recovered · ${SHARDS.indexOf(i) + 1} of 7</div>`;
     }
+    if (ctx.run) rewardHtml += Modes.runResult(win);
+    if (ctx.boss && win) {
+      Save.d.bosses[ctx.boss] = Math.max(Save.d.bosses[ctx.boss] || 0, myC);
+      Save.d.wins++;
+    }
     // experience from every kind of match, and the cards of any level it reaches
     if (xp) {
       for (const c of gainXp(xp)) newCards.push(c);
@@ -1058,17 +1166,23 @@ const UI = (() => {
         ? 'Decided by tower health'
         : r.reason === 'sudden'
           ? 'Sudden death'
-          : r.reason === 'king'
-            ? 'King tower destroyed!'
-            : r.reason === 'Forfeit'
-              ? 'You forfeited'
-              : r.reason === 'Opponent forfeited'
-                ? 'Opponent forfeited'
-                : '';
+          : r.reason === 'boss'
+            ? UNITS[ctx.boss].n + ' beaten with ' + clock(Sim.timeLeft(r.S)) + ' to spare'
+            : ctx.boss && r.reason === 'time'
+              ? 'Out of time'
+              : r.reason === 'king'
+                ? ctx.boss
+                  ? 'Your castle fell'
+                  : 'King tower destroyed!'
+                : r.reason === 'Forfeit'
+                  ? 'You forfeited'
+                  : r.reason === 'Opponent forfeited' || r.reason === 'Your partner gave up'
+                    ? r.reason
+                    : '';
     e.innerHTML = `<div class="res" style="background:${col};color:${win ? 'var(--ink)' : 'var(--cream)'};clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)">${title}</div>
       <div class="vsline">${sub}</div>
       <div class="crowns">${[0, 1, 2].map(k => `<div class="c ${k < myC ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.35}s">${crownSvg('#2e8c88', k >= myC)}</div>`).join('')}</div>
-      <div class="vsline">You ${myC} – ${opC} ${esc(r.S.players[1 - r.me].name)}</div>
+      ${ctx.boss ? '' : `<div class="vsline">You ${myC} – ${opC} ${esc(r.S.players[1 - r.me].name)}</div>`}
       ${rewardHtml}
       ${newCards.length ? `<div class="reward"><div class="lbl ol">New card${newCards.length > 1 ? 's' : ''} unlocked!</div><div style="display:flex;gap:10px" id="rwC"></div></div>` : ''}
       <div class="row" id="endBtns"></div>`;
@@ -1120,6 +1234,12 @@ const UI = (() => {
           leaveBattle();
           startAi(ctx.stage);
         });
+      if (ctx.boss)
+        mk(win ? 'Fight again' : '↻ Retry', 'blue', () => {
+          e.classList.remove('on');
+          leaveBattle();
+          Modes.bossFight(ctx.boss);
+        });
       if (ctx.custom)
         mk(ctx.skirm ? 'New skirmish' : 'Play again', 'blue', () => {
           e.classList.remove('on');
@@ -1129,7 +1249,17 @@ const UI = (() => {
       mk(win ? 'Continue ▸' : 'OK', win ? '' : 'green', () => {
         e.classList.remove('on');
         leaveBattle();
-        const dest = ctx.custom ? (ctx.skirm ? 'title' : 'play') : ctx.stage !== undefined ? 'campaign' : 'title';
+        const dest = ctx.run
+          ? 'run'
+          : ctx.boss
+            ? 'boss'
+            : ctx.custom
+              ? ctx.skirm
+                ? 'title'
+                : 'play'
+              : ctx.stage !== undefined
+                ? 'campaign'
+                : 'title';
         if (ctx.stage !== undefined && ctx.stage >= 0) {
           show(dest);
           postStory(ctx.stage, win, () => {});
@@ -1270,7 +1400,7 @@ const UI = (() => {
     if (d.air) st.push(['Flying', 'Yes']);
     if (d.splash) st.push(['Splash', 'Yes']);
     const box = modal(
-      `<div id="ciC" style="width:110px;margin:0 auto"></div><h3 class="ol">${d.n}</h3><div class="hint" style="color:${RARE[d.rar].c1}">${RARE[d.rar].n} ${d.type}</div><div style="font-size:15px;margin:6px 0">${d.d}</div><div class="stats">${st.map(s => `<div>${s[0]}<b>${s[1]}</b></div>`).join('')}</div><div class="row"><button class="btn small" id="ciOk">OK</button></div>`,
+      `<div id="ciC" style="width:110px;margin:0 auto"></div><h3 class="ol">${d.n}</h3><div class="hint" style="color:${RARE[d.rar].c1}">${RARE[d.rar].n} ${d.type}</div><div style="font-size:15px;margin:6px 0">${d.d}</div>${WHEN[id] ? `<div class="hint" style="color:var(--gold)">${WHEN[id].d}</div>` : ''}<div class="stats">${st.map(s => `<div>${s[0]}<b>${s[1]}</b></div>`).join('')}</div><div class="row"><button class="btn small" id="ciOk">OK</button></div>`,
     );
     box.querySelector('#ciC').appendChild(cardEl(id));
     box.querySelector('#ciOk').onclick = () => {
@@ -1418,6 +1548,10 @@ const UI = (() => {
     conn.onclose = r => {
       if (netCtx && netCtx.conn === conn) {
         if (!Battle.active()) {
+          if (Modes.drafting()) {
+            Modes.stopDraft();
+            show('friend');
+          }
           closeModal();
           toast(r || 'Disconnected');
         }
@@ -1441,8 +1575,11 @@ const UI = (() => {
       if (n.pings.length < 4) n.conn.send({ t: 'ping', ts: performance.now() });
       else sendStart();
     } else if (m.t === 'start') {
-      n.conn.onmsg = null;
+      // from here messages wait for the battle, except that a draft still needs the picks (it lets go after the last)
+      if (!m.draft) n.conn.onmsg = null;
       beginNet(m);
+    } else if (m.t === 'pick') {
+      Modes.theirPick(m);
     } else if (m.t === 'rematch') {
       n.theirRe = true;
       toast(n.peer ? n.peer.name + ' wants a rematch!' : 'Rematch requested');
@@ -1478,9 +1615,18 @@ const UI = (() => {
       erate: cfg.rate,
       startE: cfg.start,
       len: cfg.len,
+      feat: cfg.feat,
+      draft: cfg.draft && cfg.game !== 'boss' ? 1 : 0,
     };
+    if (cfg.game === 'boss' && BOSSES[cfg.boss]) {
+      // both on the same side, with the boss between them in the lists
+      m.boss = cfg.boss;
+      m.theme = BOSSES[cfg.boss].theme;
+      m.decks = [m.decks[0], BOSSES[cfg.boss].deck, m.decks[1]];
+      m.names = [m.names[0], UNITS[cfg.boss].n, m.names[1]];
+    }
     n.conn.send(m);
-    n.conn.onmsg = null;
+    if (!m.draft) n.conn.onmsg = null;
     beginNet(m);
   }
   // Starts again once both players want to.
@@ -1498,6 +1644,24 @@ const UI = (() => {
   function beginNet(m) {
     const n = netCtx;
     closeModal();
+    if (m.boss && BOSSES[m.boss]) return Modes.bossNet(m, n, { netIdle });
+    if (m.draft) {
+      m.draft = 0;
+      return Modes.draft({
+        seed: m.seed,
+        me: n.isHost ? 0 : 1,
+        foe: m.names[n.isHost ? 1 : 0],
+        conn: n.conn,
+        done: decks => {
+          m.decks = decks;
+          if (netCtx === n) beginNet(m);
+        },
+        quit: () => {
+          endNet();
+          show('friend');
+        },
+      });
+    }
     const me = n.isHost ? 0 : 1;
     const oppAv = Art.avatar(
       { skin: '#f0c49c', hair: '#3a2a1a', helm: 'none', beard: false, coat: '#c0392b', eyes: 'focused' },
@@ -1507,7 +1671,8 @@ const UI = (() => {
     const erate = +m.erate > 0 ? +m.erate : 1,
       startE = m.startE >= 0 ? +m.startE : 5,
       len = MATCH_LENGTHS.indexOf(+m.len) >= 0 ? +m.len : 180,
-      rt = rulesText({ rate: erate, start: startE, len });
+      feat = Object.assign({}, m.feat || {}),
+      rt = rulesText({ rate: erate, start: startE, len, feat });
     vsScreen(
       m.names[1 - me],
       oppAv,
@@ -1525,6 +1690,7 @@ const UI = (() => {
           erate,
           startE,
           len,
+          feat,
           oppAvatar: oppAv,
           oppSub: (n.conn.kind === 'lan' ? 'LAN' : 'Room') + (rt ? ' · ' + rt : ''),
           onEnd: r => endScreen(r, {}),
@@ -1927,6 +2093,10 @@ const UI = (() => {
       }
       return;
     }
+    if (cur === 'draft') {
+      Modes.leaveDraft();
+      return;
+    }
     if (cur !== 'title') {
       show('title');
       return;
@@ -1975,6 +2145,14 @@ const UI = (() => {
     $('bCustomGo').onclick = () => {
       Sound.play('click');
       startCustom(Save.d.custom, false);
+    };
+    $('bRun').onclick = () => {
+      Sound.play('click');
+      show('run');
+    };
+    $('bBoss').onclick = () => {
+      Sound.play('click');
+      show('boss');
     };
     $('bDeck').onclick = () => {
       Sound.play('click');
@@ -2105,6 +2283,7 @@ const UI = (() => {
       last = t;
       try {
         if (Battle.active()) Battle.frame(dt);
+        Modes.powerBar(inBattle && !Battle.paused);
       } catch (e) {
         console.error(e);
       }
@@ -2134,6 +2313,23 @@ const UI = (() => {
     tut: Tut,
     cheat,
     level,
+    // for modes.js
+    kit: {
+      $,
+      cardEl,
+      cardInfo,
+      vsScreen,
+      enterBattle,
+      endScreen,
+      randomDeck,
+      randomAv,
+      pickR,
+      BOT_A,
+      BOT_B,
+      BOT_Q,
+      crownSvg,
+      myAv,
+    },
     toast,
     modal,
     closeModal,

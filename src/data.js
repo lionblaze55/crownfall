@@ -33,7 +33,7 @@ const REG_T = 180 * TICK, // normal time: 3 minutes
 const MATCH_LENGTHS = [60, 120, 180, 300, 480];
 // The one place the version is set. The Android build, the release workflow and the updater all read it.
 // Two players need the same version, because they run the same simulation.
-const VERSION = '1.9.1';
+const VERSION = '1.10.0';
 
 // prettier-ignore
 const RARE = {
@@ -107,6 +107,96 @@ const UNITS = Object.assign({}, CARDS, {
   brute: { n: 'Brute', type: 'troop', rar: 'common', hp: 636, dmg: 159, hs: 1.4, spd: 1.0, rng: 0.7, r: 0.45, mass: 5, tg: 'g', vis: 0.98, art: 'brutes', tags: ['melee'] },
 });
 const CARD_IDS = Object.keys(CARDS);
+// Units no card makes: the comeback wall and the bosses. Boss fields: slam radius of its blows, wade walks through
+// the river, acts what it does every actEvery seconds, in turn (see bossAct in sim.js), deck what its helpers play.
+// prettier-ignore
+Object.assign(UNITS, {
+  wall: { n: 'Barricade', type: 'building', rar: 'common', hp: 1900, r: 1.0, life: 30, vis: 1.0, tags: ['building'] },
+  gravemaw: { n: 'Gravemaw', type: 'troop', rar: 'legendary', cost: 8, hp: 40000, dmg: 500, hs: 2.2, spd: 0.45, rng: 1.2, r: 1.5, mass: 1000, tg: 'ag', slam: 2.2, wade: true, boss: true, vis: 2.5, acts: ['summon', 'rocks', 'roar'], actEvery: 9, minion: 'skel', minions: 5, tags: ['tank'] },
+  cinderhulk: { n: 'Cinderhulk', type: 'troop', rar: 'legendary', cost: 8, hp: 34000, dmg: 380, hs: 2.0, spd: 0.45, rng: 1.2, r: 1.5, mass: 1000, tg: 'ag', slam: 2.6, wade: true, boss: true, vis: 2.5, acts: ['rocks', 'rocks', 'roar'], actEvery: 7, minion: 'brute', minions: 2, tags: ['tank'] },
+  rimeheart: { n: 'Rimeheart', type: 'troop', rar: 'legendary', cost: 8, hp: 52000, dmg: 520, hs: 2.4, spd: 0.45, rng: 1.2, r: 1.5, mass: 1000, tg: 'ag', slam: 2.2, wade: true, boss: true, vis: 2.5, acts: ['freeze', 'summon', 'rocks'], actEvery: 8, minion: 'skel', minions: 4, tags: ['tank'] },
+});
+
+// ---------- day and night
+// Cards that change with the time of day. Everything else plays the same around the clock. dmg, spd and heal are
+// multipliers that follow the sky; hp is set when the unit is made. Skeletons count as Bone Horde.
+// prettier-ignore
+const WHEN = {
+  sunlance: { day: { dmg: 1.2 }, night: { dmg: 0.75 }, d: 'Day: 20% more damage. Night: 25% less.' },
+  knight: { day: { dmg: 1.2 }, d: 'Day: 20% more damage.' },
+  archers: { day: { dmg: 1.15 }, d: 'Day: 15% more damage.' },
+  valkyrie: { day: { dmg: 1.15 }, d: 'Day: 15% more damage.' },
+  mend: { day: { heal: 1.25 }, d: 'Day: heals 25% more.' },
+  bonehorde: { night: { hp: 1.3 }, d: 'Night: 30% more health.' },
+  tomb: { night: {}, d: 'Night: its skeletons have 30% more health.' },
+  bats: { night: { dmg: 1.15, spd: 1.15 }, d: 'Night: 15% more damage and speed.' },
+  gargoyle: { night: { spd: 1.25 }, d: 'Night: 25% faster.' },
+  hexwitch: { night: { dmg: 1.2 }, d: 'Night: 20% more damage, and her skeletons have 30% more health.' },
+  sister: { night: { heal: 1.6 }, d: 'Night: heals 60% more.' },
+  blight: { night: { dmg: 1.2 }, d: 'Night: 20% more damage.' },
+};
+WHEN.skel = WHEN.bonehorde;
+
+// ---------- arena effects, one per region (see REGIONS in story.js and updArena in sim.js)
+// prettier-ignore
+const ARENA_FX = {
+  forest: { n: 'Thickets', d: 'Ground troops in the thickets stay hidden until something comes close, or they attack.' },
+  desert: { n: 'Sandstorms', d: 'Every half minute a sandstorm cuts everyone’s long range by a third for seven seconds.' },
+  ice: { n: 'Slippery ice', d: 'Ground troops slide: they walk faster, but turn and stop late.' },
+  stone: { n: 'Rockfall', d: 'Boulders crash down now and then. A shadow shows where, two seconds ahead.' },
+  lava: { n: 'Lava surges', d: 'Lava washes over one of the bridges every 25 seconds. It glows first, so stay off.' },
+  hollow: { n: 'Endless night', d: 'The sun never rises here. Night cards are always at their best.' },
+};
+// The thickets of forest arenas: x, y. In front of each bridge, on both sides.
+const THICKETS = [
+    [3.5, 20.6],
+    [14.5, 20.6],
+    [3.5, 11.4],
+    [14.5, 11.4],
+  ],
+  THICKET_R = 1.7;
+
+// ---------- breakable bridges
+// Troops with at least `heavy` mass wear a bridge down by their mass each time they cross. At `cap` it creaks for a
+// moment, then breaks until it's rebuilt. The other bridge always holds until then.
+const BRIDGE = { heavy: 7, cap: 32, warn: 2 * TICK, down: 15 * TICK, dmg: 250 };
+
+// ---------- comeback powers: losing a tower offers three of these, and the player picks one
+// prettier-ignore
+const POWERS = {
+  surge: { n: 'Mana Surge', d: '4 mana at once' },
+  wall: { n: 'Barricade', d: 'A wall in the broken lane' },
+  rally: { n: 'Rally', d: 'Heal and speed up your troops' },
+  quake: { n: 'Quake', d: 'Stun and hurt invaders' },
+  masons: { n: 'Masons', d: 'Repair your towers by 20%' },
+  guard: { n: 'Castle Guard', d: 'Three free Pavisers' },
+};
+const POWER_IDS = Object.keys(POWERS);
+
+// ---------- Gauntlet perks. max: how often one run can take it.
+// prettier-ignore
+const PERKS = {
+  more: { n: 'Extra Hands', d: 'Cards with two to five troops bring one more. Scamps come in fours.', max: 1 },
+  hide: { n: 'Thick Hides', d: 'Your troops and buildings have 8% more health.', max: 4 },
+  edge: { n: 'Whetstones', d: 'Your troops and buildings do 8% more damage.', max: 4 },
+  stone: { n: 'Strong Walls', d: 'Your towers and castle have 15% more health.', max: 3 },
+  well: { n: 'Deep Well', d: 'Your mana fills 7% faster.', max: 3 },
+  early: { n: 'Early Start', d: 'Begin each battle with 2 more mana.', max: 2 },
+  haste: { n: 'Running Start', d: 'Troops move and attack a third faster for their first 3 seconds.', max: 2 },
+  ember: { n: 'Hot Embers', d: 'Your damage spells do 20% more.', max: 2 },
+  salvage: { n: 'Salvage', d: 'Knocking down a tower gives you 4 mana.', max: 1 },
+  second: { n: 'Second Wind', d: 'Begin each battle with a comeback power to pick.', max: 1 },
+};
+const PERK_IDS = Object.keys(PERKS);
+
+// ---------- boss fights
+// prettier-ignore
+const BOSSES = {
+  gravemaw: { theme: 'boneyard', deck: ['bonehorde', 'bomber', 'goblins', 'spearlings', 'bats', 'knight', 'tomb', 'gargoyle'], d: 'Raises skeletons and drops headstones. Bring something that clears crowds.' },
+  cinderhulk: { theme: 'volcano', deck: ['bomber', 'whelp', 'brutes', 'goblins', 'bats', 'valkyrie', 'knight', 'spearlings'], d: 'Rains fire on whatever stands still. Keep your troops spread out.' },
+  rimeheart: { theme: 'ice', deck: ['sprite', 'archers', 'gargoyle', 'knight', 'bats', 'pavisers', 'spearlings', 'rimecaster'], d: 'Freezes your towers, then walks right past them. The toughest of the three.' },
+};
+const BOSS_LEN = 240; // seconds to beat a boss
 
 // Formation offsets (precomputed literals so every engine agrees)
 // prettier-ignore
@@ -116,6 +206,7 @@ const FORM = {
   3: [[0, -0.5], [-0.55, 0.4], [0.55, 0.4]],
   4: [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]],
   5: [[0, 0], [-0.7, -0.5], [0.7, -0.5], [-0.7, 0.55], [0.7, 0.55]],
+  6: [[-0.7, -0.5], [0, -0.5], [0.7, -0.5], [-0.7, 0.5], [0, 0.5], [0.7, 0.5]],
   12: [[0, -0.45], [0.45, 0], [0, 0.45], [-0.45, 0], [0, -1.1], [0.78, -0.78], [1.1, 0], [0.78, 0.78], [0, 1.1], [-0.78, 0.78], [-1.1, 0], [-0.78, -0.78]],
 };
 
@@ -150,7 +241,7 @@ const STAGES = [
   { name: 'Sir Hamm', title: 'Bristleback Farm', theme: 'farm', deck: ['boar', 'ironclad', 'zap', 'arrows', 'cannon', 'bats', 'bonehorde', 'knight'], ai: { think: 1.25, react: 1.1, err: 0.17, aggro: 8.0, jitter: 0.7, smart: 0.65 }, mul: { hp: 0.99, dmg: 0.99 }, reward: ['pyro', 'freeze'], av: { skin: '#f0b89a', hair: '#7a4a22', helm: 'none', beard: true, coat: '#3f7d3a', eyes: 'happy' }, quote: 'Hog roast tonight! Yours, mind.', taunts: ['HOG RIDER-- er, BOAR!', 'Hah!', 'Yeehaw!', 'Oof.'] },
   { name: 'Skyqueen Vessa', title: 'Cloudspire Cliffs', theme: 'cliffs', deck: ['whelp', 'bats', 'skybomber', 'rifleman', 'freeze', 'arrows', 'knight', 'valkyrie'], ai: { think: 1.05, react: 0.95, err: 0.13, aggro: 7.8, jitter: 0.6, smart: 0.72 }, mul: { hp: 1, dmg: 1 }, reward: ['ironclad', 'gobdrop'], av: { skin: '#f6d2c0', hair: '#e9f4ff', helm: 'tiara', beard: false, coat: '#5aa0d8', eyes: 'cool' }, quote: 'Look up, little ground-walker.', taunts: ['Soar!', 'Look up!', 'Lovely.', 'Hmm.'] },
   { name: 'Ironjaw', title: 'The Great Forge', theme: 'forge', deck: ['giant', 'colossus', 'pyro', 'rifleman', 'whelp', 'fireball', 'zap', 'bonehorde'], ai: { think: 0.9, react: 0.8, err: 0.1, aggro: 8.6, jitter: 0.5, smart: 0.8 }, mul: { hp: 1.04, dmg: 1.04 }, reward: ['lancer', 'skybomber'], av: { skin: '#c98d6a', hair: '#222', helm: 'horned', beard: true, coat: '#555b66', eyes: 'angry' }, quote: 'I forge titans. You forge excuses.', taunts: ['CRUSH!', 'Ha!', 'Strong!', 'Grrr.'] },
-  { name: 'Frostmother Ysolde', title: 'Glacier Hollow', theme: 'ice', deck: ['freeze', 'rocket', 'valkyrie', 'cannon', 'tomb', 'archers', 'lancer', 'zap'], ai: { think: 0.75, react: 0.65, err: 0.07, aggro: 7.6, jitter: 0.4, smart: 0.88 }, mul: { hp: 0.99, dmg: 0.99 }, reward: ['rocket'], av: { skin: '#dfe9f2', hair: '#bfe3ff', helm: 'ice', beard: false, coat: '#3e6f9a', eyes: 'cold' }, quote: 'Patience. Everything freezes eventually.', taunts: ['Chill.', 'Frozen!', 'Cold one.', 'Brr.'] },
+  { name: 'Frostmother Ysolde', title: 'Glacier Hollow', theme: 'ice', deck: ['freeze', 'rocket', 'valkyrie', 'cannon', 'tomb', 'archers', 'lancer', 'zap'], ai: { think: 0.75, react: 0.65, err: 0.07, aggro: 7.6, jitter: 0.4, smart: 0.88 }, mul: { hp: 1.03, dmg: 1.03 }, reward: ['rocket'], av: { skin: '#dfe9f2', hair: '#bfe3ff', helm: 'ice', beard: false, coat: '#3e6f9a', eyes: 'cold' }, quote: 'Patience. Everything freezes eventually.', taunts: ['Chill.', 'Frozen!', 'Cold one.', 'Brr.'] },
   { name: 'Pyre Lord Ashka', title: 'Cinder Caldera', theme: 'volcano', deck: ['fireball', 'rocket', 'pyro', 'bomber', 'whelp', 'giant', 'valkyrie', 'lancer'], ai: { think: 0.6, react: 0.5, err: 0.05, aggro: 7.4, jitter: 0.3, smart: 0.94 }, mul: { hp: 1.01, dmg: 1.01 }, reward: ['colossus'], av: { skin: '#a8553a', hair: '#ff7b2e', helm: 'flame', beard: false, coat: '#3a1d17', eyes: 'fire' }, quote: 'Everything burns. Especially towers.', taunts: ['BURN!', 'Ha ha ha!', 'Hot!', 'Grr.'] },
   { name: 'King Aurelian', title: 'The Golden Throne', theme: 'royal', deck: ['ironclad', 'boar', 'rifleman', 'valkyrie', 'zap', 'fireball', 'cannon', 'bats'], ai: { think: 0.45, react: 0.35, err: 0.02, aggro: 7.2, jitter: 0.2, smart: 1.0 }, mul: { hp: 1.03, dmg: 1.03 }, reward: [], av: { skin: '#f0c49c', hair: '#f5f5f5', helm: 'crown', beard: true, coat: '#7b2d8e', eyes: 'regal' }, quote: 'Kneel, and I may let you keep one tower.', taunts: ['Kneel.', 'Hah!', 'Well played.', 'Hmm...'] },
 ];
@@ -160,8 +251,8 @@ STAGES.push(
   { act: 2, name: 'Huntress Kesh', title: 'Amberwood Hollow', theme: 'autumn', deck: ['spearlings', 'sprite', 'knight', 'archers', 'boar', 'arrows', 'zap', 'cannon'], ai: { think: 0.55, react: 0.45, err: 0.04, aggro: 7.4, jitter: 0.3, smart: 0.9 }, mul: { hp: 1, dmg: 1 }, reward: ['spearlings', 'sprite'], av: { skin: '#d9a27a', hair: '#b5462a', helm: 'hood', beard: false, coat: '#5f7a3a', eyes: 'focused' }, quote: 'The woods have eyes. Mostly mine.', taunts: ['Tracked you.', 'Swift!', 'Clean shot.', 'Tch.'] },
   { act: 2, name: 'Brother Grub', title: 'Mirefen Marsh', theme: 'marsh', deck: ['brutes', 'spearlings', 'tomb', 'bomber', 'zap', 'fireball', 'giant', 'sprite'], ai: { think: 0.52, react: 0.42, err: 0.035, aggro: 7.3, jitter: 0.3, smart: 0.9 }, mul: { hp: 1.13, dmg: 1.13 }, reward: ['brutes'], av: { skin: '#b8c48a', hair: '#4a3a22', helm: 'shaggy', beard: true, coat: '#6a5a3a', eyes: 'happy' }, quote: 'Mud is just ground that learned to hug.', taunts: ['Squelch!', 'Hah!', 'Nice one.', 'Bleh.'] },
   { act: 2, name: 'Sister Lune', title: 'Moonwell Rise', theme: 'dusk', deck: ['gargoyle', 'whelp', 'bats', 'rifleman', 'freeze', 'arrows', 'valkyrie', 'sprite'], ai: { think: 0.5, react: 0.4, err: 0.03, aggro: 7.2, jitter: 0.25, smart: 0.92 }, mul: { hp: 1.03, dmg: 1.03 }, reward: ['gargoyle'], av: { skin: '#e8d8f0', hair: '#d8e0ff', helm: 'tiara', beard: false, coat: '#4a3d6e', eyes: 'cool' }, quote: 'The stars told me you would come. They laughed a bit.', taunts: ['Moonrise.', 'Look up.', 'Lovely.', 'Hm.'] },
-  { act: 2, name: 'Captain Brask', title: 'Dune Sea Battery', theme: 'desert', deck: ['mortar', 'rifleman', 'knight', 'cannon', 'rocket', 'arrows', 'giant', 'spearlings'], ai: { think: 0.48, react: 0.38, err: 0.03, aggro: 7.2, jitter: 0.25, smart: 0.93 }, mul: { hp: 1.01, dmg: 1.01 }, reward: ['mortar'], av: { skin: '#c98d6a', hair: '#3a2a1a', helm: 'feather', beard: true, coat: '#8a3a22', eyes: 'focused' }, quote: 'Range, elevation, fire. You are well within all three.', taunts: ['FIRE!', 'Bracket!', 'Good hit.', 'Reload!'] },
-  { act: 2, name: 'Ruk & Rok', title: 'Splintered Crossing', theme: 'forest', deck: ['ramcrew', 'brutes', 'gobdrop', 'zap', 'arrows', 'valkyrie', 'bats', 'cannon'], ai: { think: 0.45, react: 0.36, err: 0.025, aggro: 7.0, jitter: 0.25, smart: 0.94 }, mul: { hp: 1.06, dmg: 1.06 }, reward: ['ramcrew'], av: { skin: '#efb48a', hair: '#8a4a22', helm: 'shaggy', beard: true, coat: '#7a5a3a', eyes: 'angry' }, quote: 'Ruk holds the log. Rok holds the other end. You hold still.', taunts: ['BONK!', 'Heave!', 'Oof, nice.', 'Ow.'] },
+  { act: 2, name: 'Captain Brask', title: 'Dune Sea Battery', theme: 'desert', deck: ['mortar', 'rifleman', 'knight', 'cannon', 'rocket', 'arrows', 'giant', 'spearlings'], ai: { think: 0.48, react: 0.38, err: 0.03, aggro: 7.2, jitter: 0.25, smart: 0.93 }, mul: { hp: 1.05, dmg: 1.05 }, reward: ['mortar'], av: { skin: '#c98d6a', hair: '#3a2a1a', helm: 'feather', beard: true, coat: '#8a3a22', eyes: 'focused' }, quote: 'Range, elevation, fire. You are well within all three.', taunts: ['FIRE!', 'Bracket!', 'Good hit.', 'Reload!'] },
+  { act: 2, name: 'Ruk & Rok', title: 'Splintered Crossing', theme: 'forest', deck: ['ramcrew', 'brutes', 'gobdrop', 'zap', 'arrows', 'valkyrie', 'bats', 'cannon'], ai: { think: 0.45, react: 0.36, err: 0.025, aggro: 7.0, jitter: 0.25, smart: 0.94 }, mul: { hp: 1.02, dmg: 1.02 }, reward: ['ramcrew'], av: { skin: '#efb48a', hair: '#8a4a22', helm: 'shaggy', beard: true, coat: '#7a5a3a', eyes: 'angry' }, quote: 'Ruk holds the log. Rok holds the other end. You hold still.', taunts: ['BONK!', 'Heave!', 'Oof, nice.', 'Ow.'] },
   { act: 2, name: 'Abbess Maren', title: 'Lantern Cloister', theme: 'stone', deck: ['mend', 'giant', 'rifleman', 'pyro', 'knight', 'zap', 'archers', 'freeze'], ai: { think: 0.42, react: 0.34, err: 0.02, aggro: 7.0, jitter: 0.2, smart: 0.95 }, mul: { hp: 1.02, dmg: 1.02 }, reward: ['mend'], av: { skin: '#f2d0b8', hair: '#f0e8dc', helm: 'hood', beard: false, coat: '#e0a040', eyes: 'happy' }, quote: 'I will mend what you break. Every single time.', taunts: ['Be well.', 'Patience.', 'Kindly done.', 'Oh dear.'] },
   { act: 2, name: 'Hexmother Vey', title: 'Gloomroot Bog', theme: 'marsh', deck: ['hexwitch', 'tomb', 'bonehorde', 'blight', 'giant', 'bats', 'sprite', 'fireball'], ai: { think: 0.4, react: 0.32, err: 0.02, aggro: 6.9, jitter: 0.2, smart: 0.96 }, mul: { hp: 1.21, dmg: 1.21 }, reward: ['hexwitch'], av: { skin: '#c9e0b0', hair: '#2a1a3a', helm: 'witch', beard: false, coat: '#3a2450', eyes: 'sly' }, quote: 'Rise, my darlings. Supper has arrived.', taunts: ['Cackle!', 'Rise!', 'Clever.', 'Hss.'] },
   { act: 2, name: 'Plaguelord Sorn', title: 'Ashen Fields', theme: 'boneyard', deck: ['blight', 'mortar', 'bomber', 'bonehorde', 'gargoyle', 'colossus', 'tomb', 'zap'], ai: { think: 0.37, react: 0.3, err: 0.015, aggro: 6.9, jitter: 0.2, smart: 0.97 }, mul: { hp: 1.17, dmg: 1.17 }, reward: ['blight'], av: { skin: '#a8b090', hair: '#4a4a3a', helm: 'skull', beard: false, coat: '#4a5a3a', eyes: 'hollow' }, quote: 'Breathe deep. It helps it spread.', taunts: ['Cough.', 'Spread!', 'Hmph.', 'Rot.'] },

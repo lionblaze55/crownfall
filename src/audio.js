@@ -1326,6 +1326,42 @@ const Sound = (() => {
         case 'beam':
           play('beam', 0.3 + e.st * 0.12, { x: X, flip, max: 2 });
           break;
+        case 'power':
+          play(
+            { surge: 'gen', wall: 'build', rally: 'horn', quake: 'boom_l', masons: 'build', guard: 'v_hup' }[e.id] || 'crown',
+            0.8,
+            { verb: 0.2 },
+          );
+          break;
+        case 'bridgecrack':
+          play('woodbreak', 0.6, { x: X, flip });
+          break;
+        case 'bridgedown':
+          play('woodbreak', 0.9, { x: X, flip });
+          play('crumble', 0.8, { x: X, flip, verb: 0.2 });
+          break;
+        case 'bridgeup':
+          play('build', 0.6, { x: X, flip });
+          break;
+        case 'arenawarn':
+          play(e.k === 'lava' ? 'fuse' : 'gust', 0.8, { x: 9, flip });
+          break;
+        case 'arena':
+          if (e.on) play(e.k === 'lava' ? 'whoosh_fire' : 'gust', 0.9, { x: 9, flip, verb: 0.2 });
+          break;
+        case 'mark':
+          if (e.kind !== 'rock') play('fuse', 0.4, { x: X, flip, max: 2 });
+          break;
+        case 'strike':
+          play(e.kind === 'ice' ? 'freeze' : 'boom_m', 0.7, { x: X, flip, max: 3 });
+          break;
+        case 'slam':
+          play('stomp', 0.9, { x: X, flip });
+          break;
+        case 'bossphase':
+        case 'bossact':
+          if (e.e === 'bossphase' || e.act === 'roar') play('v_giant', 1, { x: X, flip, verb: 0.4 });
+          break;
         case 'shieldbreak':
           play('woodbreak', 0.4, { x: X, flip, max: 3 });
           break;

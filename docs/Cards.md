@@ -26,6 +26,29 @@ Most cards just hit things. A few do something else:
 | Freeze and stun | Frostbind, Frost Sprite, Sparkbolt | Frozen or stunned troops and towers do nothing until it wears off |
 | Charge | Lancer, Log Rammers | After a short run they move at double speed and their first hit does double damage |
 
+## Day and night
+
+These change with the time of day, when that twist is on:
+
+<!-- night -->
+
+| Card | Change |
+| --- | --- |
+| **Sunlance** | Day: 20% more damage. Night: 25% less. |
+| **Shieldbearer** | Day: 20% more damage. |
+| **Longbows** | Day: 15% more damage. |
+| **Shieldmaiden** | Day: 15% more damage. |
+| **Mend** | Day: heals 25% more. |
+| **Bone Horde** | Night: 30% more health. |
+| **Bone Tomb** | Night: its skeletons have 30% more health. |
+| **Duskwings** | Night: 15% more damage and speed. |
+| **Gargoyle** | Night: 25% faster. |
+| **Hexwitch** | Night: 20% more damage, and her skeletons have 30% more health. |
+| **Lantern Sister** | Night: heals 60% more. |
+| **Blight** | Night: 20% more damage. |
+
+<!-- end -->
+
 Health and damage are per unit, so "150 ×3" is three units with 150 each. Damage is per hit.
 
 ## Troops

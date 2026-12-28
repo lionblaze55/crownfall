@@ -11,6 +11,7 @@ class AIPlayer {
   // pid: which side it plays (0 or 1). prof: the difficulty profile above. opts.passive makes a dummy that never plays.
   constructor(pid, prof, opts) {
     this.p = pid;
+    this.seat = (opts && opts.seat) || pid; // whose hand it plays: 2 for the partner in a boss fight
     this.prof = Object.assign({ think: 1.5, react: 1.2, err: 0.2, aggro: 8.5, jitter: 0.8, smart: 0.5 }, prof || {});
     this.timer = Math.round(TICK * (1.5 + Math.random()));
     this.seen = new Map();
@@ -31,6 +32,8 @@ class AIPlayer {
     if (this.passive || S.over) return null;
     Sim.useLanes(S);
     for (const ev of S.ev) this.react(S, ev);
+    const power = this.pickPower(S);
+    if (power) return power;
     if (--this.timer > 0) return null;
     this.timer = Math.max(3, Math.round(this.prof.think * (0.6 + Math.random() * 0.8) * TICK));
     try {
@@ -39,6 +42,30 @@ class AIPlayer {
       console.warn('AI', e);
       return null;
     }
+  }
+  // After losing a tower: thinks for a moment, then picks the comeback power that helps most right now.
+  pickPower(S) {
+    const o = this.me(S).offer;
+    if (!o) {
+      this.offerT = 0;
+      return null;
+    }
+    this.offerT = (this.offerT || 0) + 1;
+    if (this.offerT < TICK * (1 + this.prof.react)) return null;
+    this.offerT = 0;
+    const troops = S.ents.filter(e => e.k === 'troop'),
+      foes = troops.filter(e => e.owner !== this.p && !e.air && this.ly(e.y) > 17).reduce((a, e) => a + this.costShare(e), 0),
+      own = troops.filter(e => e.owner === this.p).reduce((a, e) => a + this.costShare(e), 0);
+    const v = {
+      surge: this.elixir(S) < 6.5 ? 4 : 1,
+      wall: foes > 2 ? 3.5 : 2.5,
+      guard: 3,
+      masons: 3,
+      quake: foes,
+      rally: own * 0.6,
+    };
+    const best = o.slice().sort((a, b) => v[b] - v[a])[Math.random() < this.prof.err ? 2 : 0];
+    return { c: '!' + best, x: 0, y: 0 };
   }
   // Sends an emote now and then when a tower falls, the match ends or it plays a card.
   react(S, ev) {
@@ -57,7 +84,7 @@ class AIPlayer {
   }
   // ---- helpers
   me(S) {
-    return S.players[this.p];
+    return S.players[this.seat];
   }
   // Mana as a whole-ish number (the simulation counts in 1/56ths).
   elixir(S) {
@@ -117,7 +144,7 @@ class AIPlayer {
       el = this.elixir(S);
     const hand = P.hand.map(c => ({ c, d: CARDS[c] }));
     const afford = hand.filter(h => h.d.cost <= el + 1e-9);
-    const enemies = S.ents.filter(e => e.owner !== this.p && e.k !== 'tower' && e.hp > 0);
+    const enemies = S.ents.filter(e => e.owner !== this.p && e.k !== 'tower' && e.hp > 0 && !Sim.hidden(S, e));
     const mine = S.ents.filter(e => e.owner === this.p && e.k === 'troop' && e.hp > 0);
 
     // dumb mistakes for easier opponents
@@ -239,6 +266,8 @@ class AIPlayer {
 
   // Which lane to attack: the one with the weakest tower, otherwise a favourite it sticks to.
   laneChoice(S) {
+    const up = S.br ? S.br.findIndex(b => b.d <= 0 && b.c <= 0) : -1;
+    if (S.br && S.br.some(b => b.d > 5 * TICK) && up >= 0) return up; // one bridge is down: use the other
     const et = this.enemyTowers(S).filter(t => !t.king);
     if (et.length === 0) return Math.floor(Math.random() * BR.length);
     if (et.length === 1) return et[0].lane;

@@ -56,6 +56,20 @@ The game plays on two lanes everywhere. `LANE_SETS` in `data.js` also has layout
 with its own tower and one castle, and the rules, bots and arenas all follow them: `Sim.create({ lanes: 3, ... })`, or
 `lanes: 3` in `Battle.start`. No menu offers them.
 
+## Twists and modes
+
+| What | Where |
+|---|---|
+| Cards that change by day or night | `WHEN` in `data.js` |
+| What each region's arenas do | `ARENA_FX` in `data.js` for the text, `updArena` in `sim.js` for the effect |
+| How fast bridges wear and for how long they're gone | `BRIDGE` in `data.js` |
+| Comeback powers | `POWERS` in `data.js`, `usePower` in `sim.js` |
+| Gauntlet perks and how tough its bots get | `PERKS` in `data.js`, `foePower` in `modes.js` |
+| Bosses | their unit in `UNITS`, theme and helpers in `BOSSES`, moves in `bossAct` in `sim.js`, looks in `golem` in `art3d.js` |
+| Which stage brings in which twist | `FEAT_FROM` in `story.js` |
+
+A battle has a twist only if it's asked for: `Sim.create({ feat: { day: true, arena: true, bridge: true, power: true } })`.
+
 ## Sounds and music
 
 Every sound is a short recipe in `R` in `audio.js`. Songs are chord and melody patterns in `SONG`.

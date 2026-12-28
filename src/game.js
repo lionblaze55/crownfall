@@ -9,12 +9,18 @@
 // To keep troops moving smoothly, each phone also reports how many ticks of commands it has in hand. The one
 // that's ahead runs up to 5% slower until they line up, and D grows while the other side is running short.
 //
+// In a boss fight both players are on side 0. The host sits in seat 0 and also plays the boss's helpers, sending their
+// cards along with its own; the guest sits in seat 2.
+//
 // Messages: f = commands for tick n (sometimes with q, the report above), h = state hash, s = full state, emo = emote, ff = forfeit,
 // bye = left, ping/pong = round-trip time.
 const Battle = (() => {
   let S = null, // the simulation state
     mode = 'none',
-    me = 0,
+    me = 0, // our side of the field: 0 bottom, 1 top
+    seat = 0, // our hand: the same as me, or 2 as the second player of a boss fight
+    ni = 0, // our index in the network arrays: 0 host, 1 guest
+    ally = null, // the bot partner in a boss fight
     ai = null, // the opponent, in 'ai' mode
     ai2 = null, // plays our side too, for tests
     conn = null,
@@ -73,6 +79,8 @@ const Battle = (() => {
     opts = o;
     mode = o.mode;
     me = o.me || 0;
+    seat = o.seat || me;
+    ni = seat ? 1 : 0;
     theme = o.theme || 'meadow';
     S = Sim.create({
       seed: o.seed,
@@ -84,8 +92,13 @@ const Battle = (() => {
       lanes: o.lanes,
       len: o.len,
       rules: o.rules,
+      feat: o.feat,
+      arena: regionOf(theme).id,
+      perks: o.perks,
+      boss: o.boss,
     });
     extra = [];
+    ally = null;
     R.clear();
     acc = 0;
     paused = false;
@@ -96,16 +109,20 @@ const Battle = (() => {
     seq = 0;
     ai = null;
     ai2 = null;
-    if (mode === 'ai')
+    if (mode === 'ai' && o.boss) ally = new AIPlayer(0, o.allyProf, { seat: 2 });
+    if (mode === 'ai' || (o.boss && ni === 0))
       ai = new AIPlayer(1, o.aiProf, {
         passive: o.passive,
-        onEmote: s => {
-          R.bubble(1, s);
-          Sound.play('emote');
-        },
+        onEmote: o.boss
+          ? null
+          : s => {
+              R.bubble(1, s);
+              Sound.play('emote');
+            },
       });
     Object.assign(ui, {
       me,
+      seat,
       theme,
       sel: null,
       drag: null,
@@ -171,9 +188,9 @@ const Battle = (() => {
     }
     switch (m.t) {
       case 'f':
-        inp[1 - me].set(
+        inp[1 - ni].set(
           m.n,
-          (m.c || []).map(c => ({ p: 1 - me, c: c.c, x: c.x, y: c.y, s: c.s })),
+          (m.c || []).map(c => ({ p: S.boss ? (ni === 1 ? (c.p === 1 ? 1 : 0) : 2) : 1 - me, c: c.c, x: c.x, y: c.y, s: c.s })),
         );
         got = Math.max(got, m.n);
         if (Array.isArray(m.q) && m.q.length === 3 && m.q.every(Number.isFinite)) adjust(m.q);
@@ -183,10 +200,10 @@ const Battle = (() => {
         checkHash(m.n);
         break;
       case 's':
-        if (me === 1) applySnap(m);
+        if (ni === 1) applySnap(m);
         break;
       case 'emo':
-        R.bubble(1 - me, String(m.s).slice(0, 24));
+        R.bubble(S.boss ? 0 : 1 - me, String(m.s).slice(0, 24));
         Sound.play('emote');
         break;
       case 'ping':
@@ -196,10 +213,11 @@ const Battle = (() => {
         rtt = performance.now() - m.ts;
         break;
       case 'bye':
-        finish(-2, 'Opponent left the match');
+        finish(-2, S.boss ? 'Your partner left' : 'Opponent left the match');
         break;
       case 'ff':
-        finish(me, 'Opponent forfeited');
+        if (S.boss) finish(1, 'Your partner gave up');
+        else finish(me, 'Opponent forfeited');
         break;
       default:
         if (opts && opts.onNetIdle) opts.onNetIdle(m);
@@ -236,7 +254,7 @@ const Battle = (() => {
     if (!hashes.has(n) || !rHashes.has(n)) return;
     if (hashes.get(n) !== rHashes.get(n)) {
       desyncs++;
-      if (me === 0) conn.send({ t: 's', n: S.tick, st: Sim.serialize(S) });
+      if (ni === 0) conn.send({ t: 's', n: S.tick, st: Sim.serialize(S) });
     }
     hashes.delete(n);
     rHashes.delete(n);
@@ -276,17 +294,21 @@ const Battle = (() => {
           const T = S.tick;
           if (auto && sent < T + D) {
             const c = auto.tick(S);
-            if (c) local.push({ p: me, c: c.c, x: c.x, y: c.y, s: seq++ });
+            if (c) local.push({ p: seat, c: c.c, x: c.x, y: c.y, s: seq++ });
+          }
+          if (ai && sent < T + D) {
+            const c = ai.tick(S);
+            if (c) local.push({ p: 1, c: c.c, x: c.x, y: c.y, s: seq++ });
           }
           while (sent < T + D) {
             sent++;
             const cs = local.splice(0);
-            inp[me].set(sent, cs);
-            const m = { t: 'f', n: sent, c: cs.map(c => ({ c: c.c, x: c.x, y: c.y, s: c.s })) };
+            inp[ni].set(sent, cs);
+            const m = { t: 'f', n: sent, c: cs.map(c => ({ p: S.boss ? c.p : undefined, c: c.c, x: c.x, y: c.y, s: c.s })) };
             if (sent % 5 === 0) m.q = [Math.min(...low), spare, D].map(v => Math.round(v * 100) / 100);
             conn.send(m);
           }
-          if (T >= D0 && !inp[1 - me].has(T)) {
+          if (T >= D0 && !inp[1 - ni].has(T)) {
             stalled = true;
             break;
           }
@@ -331,6 +353,13 @@ const Battle = (() => {
             const c = ai2.tick(S);
             if (c) {
               c.p = 0;
+              cs.push(c);
+            }
+          }
+          if (ally) {
+            const c = ally.tick(S);
+            if (c) {
+              c.p = 2;
               cs.push(c);
             }
           }
@@ -399,7 +428,7 @@ const Battle = (() => {
   // command runs.
   function tryDeploy(slot, wx, wy) {
     if (!S || S.over || paused) return false;
-    const P = S.players[me],
+    const P = S.players[seat],
       id = P.hand[slot];
     if (!id) return false;
     const d = CARDS[id];
@@ -413,7 +442,7 @@ const Battle = (() => {
       toast(d.type === 'spell' ? 'Out of bounds' : "Can't deploy there");
       return false;
     }
-    const c = { p: me, c: id, x: wx, y: wy, s: seq++ };
+    const c = { p: seat, c: id, x: wx, y: wy, s: seq++ };
     local.push(c);
     pending.push({ c: id, tick: mode === 'net' ? Math.max(S.tick, sent + 1) : S.tick });
     ui.sel = null;
@@ -471,14 +500,14 @@ const Battle = (() => {
     }
     for (let i = 0; i < 4; i++) {
       if (hit(R.L.cards[i], x, y - (ui.sel === i ? -10 : 0))) {
-        const id = S.players[me].hand[i];
+        const id = S.players[seat].hand[i];
         ui.drag = { slot: i, card: id, def: CARDS[id], x0: x, y0: y, sx: x, sy: y, moved: false, overArena: false, valid: false };
         Sound.play('click', 0.6);
         return;
       }
     }
     if (ui.sel !== null && inArena(x, y)) {
-      const id = S.players[me].hand[ui.sel],
+      const id = S.players[seat].hand[ui.sel],
         d = CARDS[id];
       const pw = R.pick(x, y);
       const [wx, wy] = snap(d, pw.x, pw.y);
@@ -602,8 +631,22 @@ const Battle = (() => {
             cs.push(c);
           }
         }
+        if (ally) {
+          const c = ally.tick(S);
+          if (c) {
+            c.p = 2;
+            cs.push(c);
+          }
+        }
         doStep(cs);
       }
+    },
+    // The comeback powers we can pick from right now, or null.
+    get offer() {
+      return S && !S.over ? S.players[seat].offer : null;
+    },
+    pickPower(id) {
+      if (S && !S.over) local.push({ p: seat, c: '!' + id, x: 0, y: 0, s: seq++ });
     },
     // For the tutorial: stops or wakes the opponent, and plays a card for it.
     setPassive(v) {
@@ -620,7 +663,7 @@ const Battle = (() => {
       ai2 = prof ? new AIPlayer(0, prof) : null;
     },
     setAuto(prof) {
-      auto = prof ? new AIPlayer(me, prof) : null;
+      auto = prof ? new AIPlayer(me, prof, { seat }) : null;
     },
     get desyncs() {
       return desyncs;

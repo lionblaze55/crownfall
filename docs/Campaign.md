@@ -9,6 +9,9 @@ see its opening again.
 
 Opponents get better as you go: they react faster, make fewer mistakes, and later ones are a little tougher than you.
 
+The first stages also bring in the [twists](How-to-play.md#twists) one by one: day and night in stage 2, comeback powers in
+stage 3, arena effects in stage 4 and breakable bridges in stage 5.
+
 ## Act I: The Realm
 
 | | Opponent | Arena | You win |

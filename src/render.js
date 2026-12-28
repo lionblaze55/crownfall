@@ -887,7 +887,69 @@ const R = (() => {
           break;
         }
         case 'x2':
-          banner('2× MANA', '#ffc24a', 2.0);
+          banner(G.feat && G.feat.day ? 'NIGHT FALLS · 2× MANA' : '2× MANA', '#ffc24a', 2.2);
+          break;
+        case 'power': {
+          const mine = ev.team === me;
+          text(ev.x, ev.y, POWERS[ev.id].n.toUpperCase() + '!', mine ? '#ffe27a' : '#ff9a8a', 0.8);
+          ring(ev.x, ev.y, 0.4, ev.id === 'quake' ? 9 : 4, mine ? '#ffe27a' : '#ff9a8a', 0.6, 0.25);
+          if (ev.id === 'quake') {
+            shake = Math.max(shake, 8);
+            for (let i = 0; i < 12; i++) puff(rr(1, 17), ev.team === 0 ? rr(18, 28) : rr(4, 14), 2, '#cdbfa8', 0.5, 0.7);
+          }
+          break;
+        }
+        case 'bridgecrack':
+          text(ev.x, 16, 'CREAK!', '#ffd34d', 0.7);
+          debris(ev.x, 16, 6, '#a87645', 0.7);
+          break;
+        case 'bridgedown':
+          debris(ev.x, 16, 26, '#a87645', 1.3);
+          puff(ev.x, 16, 8, theme.lava ? '#ffb070' : '#dff2ff', 0.7, 1);
+          ring(ev.x, 16, 0.3, 2.4, theme.water2, 0.5, 0.2);
+          text(ev.x, 16, 'BRIDGE DOWN', '#ff9a6a', 0.75);
+          shake = Math.max(shake, 6);
+          break;
+        case 'bridgeup':
+          puff(ev.x, 16, 6, '#f3ecd9', 0.5, 0.6);
+          text(ev.x, 16, 'REBUILT', '#bfe8a0', 0.6);
+          break;
+        case 'arenawarn':
+          if (ev.k === 'lava') text(BR[ev.lane], 16, 'LAVA!', '#ffb04a', 0.8);
+          else banner('SANDSTORM', '#f0c070', 1.4);
+          break;
+        case 'strike':
+          if (ev.kind === 'ice') {
+            ring(ev.x, ev.y, 0.3, ev.r, '#bff0ff', 0.5, 0.2);
+            P({ t: 'flash', x: ev.x, y: ev.y, z: 0.4, max: 0.25, sz: 2.2, col: '#dff6ff' });
+            sparks(ev.x, ev.y, 12, '#dff6ff', 1.2, 0.5);
+          } else if (ev.kind === 'fire') explosion(ev.x, ev.y, 1.5, {});
+          else {
+            debris(ev.x, ev.y, 16, theme.stone, 1.1);
+            puff(ev.x, ev.y, 8, '#cdc3b0', 0.7, 1);
+            ring(ev.x, ev.y, 0.3, ev.r * 1.2, '#e8dcc0', 0.35, 0.2);
+            decals.push({ t: 'scorch', x: ev.x, y: ev.y, r: 1, life: 0, max: 5 });
+          }
+          shake = Math.max(shake, 4);
+          break;
+        case 'slam':
+          ring(ev.x, ev.y, 0.4, ev.r * 1.2, '#ffe7c0', 0.35, 0.25);
+          puff(ev.x, ev.y, 7, '#cdbfa8', 0.6, 0.9);
+          debris(ev.x, ev.y, 8, theme.stone, 0.9);
+          shake = Math.max(shake, 5);
+          break;
+        case 'bossphase':
+          banner(ev.n === 1 ? 'DRIVEN BACK!' : 'ONE LAST PUSH!', '#ff8a5a', 2);
+          ring(ev.x, ev.y, 0.5, 6, '#ff8a5a', 0.7, 0.3);
+          shake = Math.max(shake, 9);
+          break;
+        case 'bossact':
+          if (ev.act === 'roar') {
+            ring(ev.x, ev.y, 0.5, 5, '#ffd0a0', 0.5, 0.3);
+            ring(ev.x, ev.y, 0.2, 3.5, '#ffffff', 0.4, 0.2);
+            text(ev.x, ev.y, 'ROAR!', '#ffd34d', 0.9);
+            shake = Math.max(shake, 6);
+          }
           break;
         case 'ot':
           banner('OVERTIME', '#f2c14e', 2.2);
@@ -1159,7 +1221,7 @@ const R = (() => {
     c.save();
     c.translate(sx, sy);
     c.drawImage(ground, -sx * 0, 0, W, H);
-    water();
+    water(G);
     // decals
     for (let i = decals.length - 1; i >= 0; i--) {
       const d = decals[i];
@@ -1171,12 +1233,14 @@ const R = (() => {
       drawDecal(d);
     }
     if (ui.drag && ui.drag.overArena && ui.drag.def.type !== 'spell' && !ui.drag.def.anywhere) zoneOverlay(G);
+    field2d(G);
     // ruins
     for (const r of G.ruins) drawRuin(r);
     // shadows
     const list = [];
     for (const e of G.ents) {
       const v = updVis(e, G, alpha, dt);
+      if (e.owner !== me && Sim.hidden(G, e)) continue;
       list.push({ e, v });
       shadow(e, v);
     }
@@ -1186,6 +1250,12 @@ const R = (() => {
     drawProjs(G, alpha);
     drawFlying(dt);
     drawParts(dt);
+    const [dusk2, night2] = skyOf(G);
+    if (dusk2 + night2 > 0) {
+      c.fillStyle = night2 > 0 ? `rgba(12,16,60,${(night2 * 0.42).toFixed(3)})` : `rgba(240,120,50,${(dusk2 * 0.16).toFixed(3)})`;
+      c.fillRect(0, 0, W, H);
+    }
+    sandOverlay(G, dt);
     for (const it of list) bars(it.e, it.v, G);
     drawPlays(dt);
     if (ui.drag && ui.drag.overArena) ghost(G, ui.drag);
@@ -1194,7 +1264,7 @@ const R = (() => {
   }
 
   // 2D view: the river.
-  function water() {
+  function water(G) {
     const ry = Math.min(Y(RY0), Y(RY1));
     c.save();
     c.beginPath();
@@ -1221,6 +1291,12 @@ const R = (() => {
     c.restore();
     // bridges over animated water
     for (const bx of BR) {
+      const st = G && G.br && G.br[BR.indexOf(bx)];
+      if (st && st.d > 0) {
+        c.fillStyle = theme.water;
+        c.fillRect(X(bx) - S * (BRW + 0.3), ry, S * (BRW * 2 + 0.6), 2 * S);
+        continue;
+      }
       const bx0 = X(bx) - S * (BRW + 0.05),
         bw = S * (BRW * 2 + 0.1),
         by0 = ry - S * 0.45,
@@ -1238,6 +1314,53 @@ const R = (() => {
       c.fillStyle = '#7a5028';
       c.fillRect(bx0 - S * 0.12, by0 - S * 0.1, S * 0.2, bh + S * 0.2);
       c.fillRect(bx0 + bw - S * 0.08, by0 - S * 0.1, S * 0.2, bh + S * 0.2);
+      if (st && st.w > 0) {
+        c.fillStyle = `rgba(30,15,10,${(Math.min(1, st.w / BRIDGE.cap) * (st.c > 0 ? 0.6 + Math.sin(time * 30) * 0.2 : 0.4)).toFixed(2)})`;
+        c.fillRect(bx0, by0, bw, bh);
+      }
+    }
+  }
+  // 2D view: thickets, spots about to be struck, and lava on a bridge.
+  function field2d(G) {
+    const disc = (x, y, r, col) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(X(x), Y(y), r * S, 0, TAU);
+      c.fill();
+    };
+    if (G.feat && G.feat.arena && G.arena === 'forest')
+      for (const [x, y] of THICKETS) disc(x, y, THICKET_R, 'rgba(30,80,40,0.45)');
+    for (const m of G.marks || []) {
+      const col = { rock: '30,20,16', fire: '255,90,30', ice: '150,220,255' }[m.kind];
+      disc(m.x, m.y, m.r, `rgba(${col},0.25)`);
+      disc(m.x, m.y, m.r * (1 - m.t / m.T), `rgba(${col},0.45)`);
+    }
+    if (G.fx && G.fx.k === 'lava') {
+      c.fillStyle = `rgba(255,110,30,${G.fx.on ? 0.85 : 0.35 + 0.2 * Math.sin(time * 12)})`;
+      c.fillRect(X(BR[G.fx.lane]) - S * 1.6, Math.min(Y(RY0), Y(RY1)), S * 3.2, 2 * S);
+    }
+  }
+  // The badge for the time of day: a sun or a moon.
+  function sunMoon(x, y, r, night) {
+    c.fillStyle = night ? '#cfd8ff' : '#ffd04a';
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.fill();
+    if (night) {
+      c.fillStyle = UI.ink;
+      c.beginPath();
+      c.arc(x + r * 0.45, y - r * 0.25, r * 0.8, 0, TAU);
+      c.fill();
+    } else {
+      c.strokeStyle = '#ffd04a';
+      c.lineWidth = Math.max(1, r * 0.25);
+      for (let i = 0; i < 8; i++) {
+        const a = (i * TAU) / 8;
+        c.beginPath();
+        c.moveTo(x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 1.25);
+        c.lineTo(x + Math.cos(a) * r * 1.65, y + Math.sin(a) * r * 1.65);
+        c.stroke();
+      }
     }
   }
   // 2D view: a mark on the ground.
@@ -2354,7 +2477,13 @@ const R = (() => {
     c.font = `700 ${Math.round(fs * 0.55)}px ${HFONT}`;
     c.fillStyle = UI.peach;
     c.textAlign = 'center';
-    c.fillText(G.ot ? 'OVERTIME' : 'TIME LEFT', tx + tw / 2, L.top * 0.3);
+    const ph = Sim.phase(G);
+    c.fillText(
+      G.ot ? 'OVERTIME' : ph ? (ph === 2 ? 'NIGHT' : 'DAY') : 'TIME LEFT',
+      tx + tw / 2 + (ph && !G.ot ? 6 : 0),
+      L.top * 0.3,
+    );
+    if (ph && !G.ot) sunMoon(tx + tw / 2 - fs * 0.95, L.top * 0.28, Math.max(3.5, fs * 0.24), ph === 2);
     const warn = tl <= 10 && Math.floor(time * 2) % 2 === 0;
     txt(m + ':' + (s < 10 ? '0' : '') + s, tx + tw / 2, L.top * 0.66, Math.round(fs * 1.1), warn ? UI.coral : UI.cream, 'center');
     const rate = Sim.manaRate(G);
@@ -2385,9 +2514,12 @@ const R = (() => {
       px = Math.min(W - pw - 4, Math.max(rv[0], PJ(0, 16)[0]) + SS * 3),
       ry = rv[1];
     const crownAt = (row, i) => [px + pw / 2, row ? ry + cs * 1.6 + i * cgap : ry - cs * 1.6 - i * cgap];
+    const nc = BR.length + 1; // one crown per tower
+    if (G.boss) bossBar(G);
+    c.save();
+    if (G.boss) c.globalAlpha = 0; // a boss has no towers to count
     c.fillStyle = 'rgba(27,24,48,0.72)';
     c.beginPath();
-    const nc = BR.length + 1; // one crown per tower
     c.moveTo(px + 4, ry - cs * 1.6 - (nc - 1) * cgap - cs * 1.3);
     c.lineTo(px + pw, ry - cs * 1.6 - (nc - 1) * cgap - cs * 1.3 + 4);
     c.lineTo(px + pw, ry + cs * 1.6 + (nc - 1) * cgap + cs * 1.3);
@@ -2404,8 +2536,9 @@ const R = (() => {
     ])
       for (let i = 0; i < nc; i++) {
         const q = crownAt(row, i);
-        crownIcon(q[0], q[1], cs, col, n > i);
+        if (!G.boss) crownIcon(q[0], q[1], cs, col, n > i);
       }
+    c.restore();
     for (let i = crownsFly.length - 1; i >= 0; i--) {
       const f = crownsFly[i];
       f.life += dt;
@@ -2489,6 +2622,24 @@ const R = (() => {
       }
     }
     panel(G, ui, dt);
+  }
+  // The boss's name and health under the top bar, with a notch at each third where it's driven back.
+  function bossBar(G) {
+    const b = G.ents.find(e => e.boss),
+      f = b ? Math.max(0, b.hp / b.maxHp) : 0,
+      w = Math.min(W - 116, 420),
+      x = (W - w) / 2,
+      y = L.top + 12,
+      h = 13;
+    c.fillStyle = 'rgba(27,24,48,0.88)';
+    c.fillRect(x - 3, y - 3, w + 6, h + 6);
+    c.fillStyle = UI.coral;
+    c.fillRect(x, y, w * f, h);
+    c.fillStyle = 'rgba(255,255,255,0.18)';
+    c.fillRect(x, y, w * f, h * 0.4);
+    c.fillStyle = UI.cream;
+    for (const k of [1 / 3, 2 / 3]) c.fillRect(x + w * k - 1, y - 3, 2, h + 6);
+    txt(UNITS[G.boss].n.toUpperCase() + '  ' + Math.ceil(f * 100) + '%', W / 2, y + h / 2 + 1, 11, UI.cream, 'center');
   }
   // faceted elixir gem with count
   function drop(x, y, r, n) {
@@ -2604,11 +2755,22 @@ const R = (() => {
       c.fillStyle = UI.ink;
       c.fillText(String(d.cost), hx, hy + 1);
     }
+    if (opts.sky) {
+      // this card is at its best right now
+      const r = Math.max(6, w * 0.12),
+        sx = x + w - r * 1.5,
+        sy = y + r * 1.5;
+      c.fillStyle = UI.ink;
+      c.beginPath();
+      c.arc(sx, sy, r * 1.35, 0, TAU);
+      c.fill();
+      sunMoon(sx, sy, r * 0.62, opts.sky === 2);
+    }
     c.restore();
   }
   // The bottom panel: hand, next card and mana bar.
   function panel(G, ui, dt) {
-    const P = G.players[me];
+    const P = G.players[ui.seat || me]; // the seat is 2 for the second player of a boss fight
     c.fillStyle = UI.ink;
     c.fillRect(0, L.panelY, W, H - L.panelY);
     c.fillStyle = UI.night;
@@ -2657,7 +2819,14 @@ const R = (() => {
         x = ui.drag.sx - w / 2;
         y = ui.drag.sy - h * 0.7;
       }
-      drawCard(id, x, y, w, h, { glow: ui.sel === i, dim, pending });
+      const w8 = WHEN[id],
+        ph = w8 ? Sim.phase(G) : 0;
+      drawCard(id, x, y, w, h, {
+        glow: ui.sel === i,
+        dim,
+        pending,
+        sky: ph === 1 && w8.day ? 1 : ph === 2 && w8.night && id !== 'sunlance' ? 2 : 0,
+      });
     }
     // elixir: ten flat parallelogram cells
     const E = L.elix,
@@ -2735,6 +2904,7 @@ const R = (() => {
 
   // ======================= 3D path =======================
   let camKey = '',
+    g3fx = '', // region whose arena effect is on, or nothing
     g3key = '',
     props = [],
     walls = [],
@@ -3287,7 +3457,8 @@ const R = (() => {
       G3.bakeBase(0);
       staticArena();
     });
-    g3key = themeId + BR.length;
+    g3key = themeId + BR.length + g3fx;
+    skyKey = '';
   }
   // Frames the arena between the top bar and the hand.
   function fitCam() {
@@ -3337,17 +3508,168 @@ const R = (() => {
         G3.part('cube', wd, (a0 + a1) / 2, 0.03, z, (a1 - a0) / 2, 0.08, 0.13);
         G3.part('cube', wc, (a0 + a1) / 2, 0.115, z, (a1 - a0) / 2, 0.01, 0.13);
       }
-    // bridges
+    if (g3fx === 'forest')
+      // low bushes around the thickets
+      for (const [tx, tz] of THICKETS)
+        for (let i = 0; i < 13; i++) {
+          const a = (i * TAU) / 13 + tz,
+            r = i % 3 ? THICKET_R * 0.95 : THICKET_R * 0.6,
+            s = 0.24 + ((i * 5) % 4) * 0.05;
+          G3.part(
+            'lo',
+            ['#3f8a3c', '#4f9a44', '#357a38'][i % 3],
+            tx + Math.cos(a) * r,
+            s * 0.55,
+            tz + Math.sin(a) * r,
+            s * 1.15,
+            s,
+            s * 1.1,
+          );
+        }
+  }
+  // The bridges, drawn every frame because heavy troops wear them down: planks go missing, then the whole thing falls and
+  // is put back plank by plank.
+  function bridges3d(G) {
     const wood = theme.ice ? '#cdb79c' : '#b07b48',
       dk = theme.ice ? '#9a8670' : '#7a5028';
-    for (const bx of BR) {
-      for (let k = 0; k < 7; k++)
-        G3.part('box', k % 2 ? wood : Art.shade(wood, -0.07), bx, 0.12, RY0 - 0.55 + k * 0.52, BRW + 0.08, 0.07, 0.27);
+    BR.forEach((bx, i) => {
+      const st = (G.br && G.br[i]) || { w: 0, c: 0, d: 0 },
+        worn = Math.min(1, st.w / BRIDGE.cap),
+        shaky = st.c > 0 ? 1 : 0,
+        left = st.d > 0 ? Math.max(0, 7 - Math.ceil(st.d / 9)) : 7; // planks back so far while it's rebuilt
+      for (let k = 0; k < 7; k++) {
+        if (st.d > 0 && k >= left && k !== 0 && k !== 6) continue;
+        const loose = st.d <= 0 && worn > 0.3 && (k * 3 + i) % 7 < worn * 5,
+          j = shaky ? Math.sin(time * 34 + k * 2) * 0.04 : 0;
+        G3.push();
+        G3.tr(bx + j + (loose ? 0.09 : 0), 0.12 - (loose ? 0.035 : 0), RY0 - 0.55 + k * 0.52);
+        if (loose) G3.ry((k % 2 ? 1 : -1) * 0.13);
+        G3.part(
+          'box',
+          loose ? Art.shade(wood, -0.24) : k % 2 ? wood : Art.shade(wood, -0.07),
+          0,
+          0,
+          0,
+          BRW + 0.08 - (loose ? 0.12 : 0),
+          0.07,
+          0.27,
+        );
+        G3.pop();
+      }
       for (const sd of [-1, 1]) {
-        G3.part('box', dk, bx + sd * (BRW + 0.08), 0.36, 16, 0.07, 0.06, 1.75);
-        for (const z of [RY0 - 0.6, 16, RY1 + 0.6]) G3.part('box', dk, bx + sd * (BRW + 0.08), 0.25, z, 0.1, 0.25, 0.1);
+        if (st.d <= 0 && !(worn > 0.75 && sd > 0)) G3.part('box', dk, bx + sd * (BRW + 0.08), 0.36, 16, 0.07, 0.06, 1.75);
+        for (const z of [RY0 - 0.6, 16, RY1 + 0.6]) {
+          if (st.d > 0 && z === 16) continue;
+          G3.part('box', dk, bx + sd * (BRW + 0.08), 0.25, z, 0.1, 0.25, 0.1);
+        }
+      }
+      if (st.d > 0)
+        // wreckage in the river
+        for (let k = 0; k < 4; k++) {
+          G3.push();
+          G3.tr(bx - 0.9 + k * 0.6, 0.02 + Math.sin(time * 2 + k) * 0.03, 15.5 + ((k * 7) % 4) * 0.3);
+          G3.ry(k * 1.3 + Math.sin(time * 0.7 + k) * 0.2);
+          G3.part('box', Art.shade(wood, -0.2), 0, 0, 0, 0.5, 0.05, 0.14);
+          G3.pop();
+        }
+    });
+  }
+  // Thickets, spots about to be struck, lava on a bridge, and the glow of the towers at night.
+  function field3d(G, dt, night) {
+    if (g3fx === 'forest') for (const [x, y] of THICKETS) G3.bill(x, 0.022, y, THICKET_R * 1.15, '#1f5a2c', 0.42, 0, 1);
+    for (const m of G.marks || []) {
+      const col = { rock: '#1e1410', fire: '#ff5a1e', ice: '#8fdcff' }[m.kind],
+        p = 1 - m.t / m.T;
+      G3.bill(m.x, 0.05, m.y, m.r, col, 0.28, 2, 1);
+      G3.bill(m.x, 0.055, m.y, m.r * p, col, 0.4, 2, 1);
+      G3.bill(m.x, 0.06, m.y, m.r, m.kind === 'rock' ? '#fff0d0' : col, 0.9, 1, 1);
+      if (m.t < 14 && m.kind !== 'ice') {
+        const z = m.t * 0.75;
+        G3.part(
+          'lo',
+          m.kind === 'fire' ? '#ff8a3a' : theme.stone,
+          m.x,
+          z + 0.5,
+          m.y,
+          0.62,
+          0.6,
+          0.62,
+          undefined,
+          m.kind === 'fire' ? 1 : 0,
+        );
+        if (m.kind === 'fire') fire(m.x, m.y, 1, 0.8, 1);
       }
     }
+    const f = G.fx;
+    if (f && f.k === 'lava') {
+      const bx = BR[f.lane];
+      if (f.on) {
+        const k = Math.min(1, (50 - f.t) / 6, f.t / 8);
+        G3.part('box', '#ff6a1a', bx, 0.16 + 0.12 * k, 16, BRW + 0.7, 0.14 * k + 0.01, 1.35, undefined, 0.85, 0);
+        G3.bill(bx, 0.6, 16, 3.2, '#ff8a2a', 0.45 * k, 0, 0, 0, 1, 1);
+        if (Math.random() < dt * 40) fire(bx + rr(-1.2, 1.2), 16 + rr(-1, 1), 1, 0.7, 1.2);
+      } else G3.bill(bx, 0.24, 16, 1.9, '#ff7a1e', 0.45 + 0.3 * Math.sin(time * 12), 0, 1);
+    }
+    if (night > 0.02)
+      for (const e of G.ents)
+        if (e.k === 'tower') {
+          G3.bill(e.x, 0.028, e.y, e.king ? 4.2 : 3.4, '#ffc06a', 0.26 * night, 0, 1);
+          G3.bill(e.x, e.king ? 1.9 : 1.5, e.y, e.king ? 3 : 2.3, '#ffb04a', 0.3 * night, 0, 0, 0, 1, 1);
+        }
+  }
+  // How far the sun has gone down: [dusk, night], both 0 to 1. The last 20 seconds of the day turn golden, then night
+  // falls within 4 seconds. The Hollow is dark already, so its light never changes.
+  function skyOf(G) {
+    if (!G.feat || !G.feat.day || (G.feat.arena && G.arena === 'hollow')) return [0, 0];
+    const lead = Math.min(20 * TICK, G.x2T / 2);
+    return [Math.max(0, Math.min(1, (G.tick - (G.x2T - lead)) / lead)), Math.max(0, Math.min(1, (G.tick - G.x2T) / 80))];
+  }
+  let skyKey = '';
+  // Moves the arena's light, fog and sky towards sunset and night.
+  function light3d(dusk, night) {
+    const k = themeId + '|' + dusk.toFixed(3) + '|' + night.toFixed(3);
+    if (k === skyKey) return;
+    skyKey = k;
+    const md = MOOD[themeId] || MOOD.meadow,
+      g = dusk * (1 - night);
+    const mixv = (base, dm, nt, abs) =>
+      base.map((v, i) => {
+        const d = v * (1 + (dm[i] - 1) * g),
+          n = abs ? nt[i] : v * nt[i];
+        return d + (n - d) * night;
+      });
+    const fog = mixv(md.fog, [1.08, 0.82, 0.66], [0.07, 0.08, 0.18], true);
+    G3.setTheme({
+      lc: mixv(md.lc, [1.12, 0.8, 0.52], [0.38, 0.46, 0.68]),
+      sc: mixv(md.sc, [1.05, 0.86, 0.72], [0.46, 0.54, 0.74]),
+      amb: mixv(md.amb, [1.05, 0.82, 0.7], [0.5, 0.58, 0.84]),
+      fog,
+      skyTop: mixv(md.skyTop, [1.1, 0.75, 0.7], [0.02, 0.03, 0.1], true),
+      skyHz: fog.map(v => Math.min(1, v * (1.06 + night * 0.7))),
+    });
+  }
+  let sandK = 0;
+  // A sandstorm over the picture: a tan haze and streaks blowing across.
+  function sandOverlay(G, dt) {
+    const on = G.fx && G.fx.k === 'desert' ? (G.fx.on ? 1 : 0.3) : 0;
+    sandK += (on - sandK) * Math.min(1, dt * 2.5);
+    if (sandK < 0.01) return;
+    c.save();
+    c.fillStyle = `rgba(222,168,96,${(sandK * 0.34).toFixed(3)})`;
+    c.fillRect(0, L.top, W, L.panelY - L.top);
+    c.strokeStyle = '#ffe6b8';
+    c.lineWidth = 1.5;
+    for (let i = 0; i < 46; i++) {
+      const sp = 0.6 + (i % 5) * 0.16,
+        x = ((i * 0.618 + time * sp) % 1.2) * W - W * 0.1,
+        y = L.top + ((i * 0.37) % 1) * (L.panelY - L.top) + Math.sin(time * 2 + i) * 6;
+      c.globalAlpha = sandK * (0.15 + (i % 4) * 0.08);
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + 26 + (i % 7) * 7, y - 3);
+      c.stroke();
+    }
+    c.restore();
   }
   // One unit, building or tower: works out its animation state and draws the model.
   function ent3d(e, v, G, dt) {
@@ -3420,6 +3742,7 @@ const R = (() => {
         grow: 1.4,
         col: '#e8dcc0',
       });
+    if (v.faint) alpha = 0.5;
     const k = UK * (d.vis || 1);
     const st = {
       team,
@@ -3433,7 +3756,7 @@ const R = (() => {
       spawnShake: v.spawnShake,
       yaw: v.yaw,
       shield: e.shield > 0,
-      heat: e.tgt && e.ramp ? v.heat || 0 : 0,
+      heat: e.boss ? e.phase : e.tgt && e.ramp ? v.heat || 0 : 0,
     };
     if (e.frz > 0 || e.stun > 0) {
       st.mv = 0;
@@ -3822,7 +4145,10 @@ const R = (() => {
     theme = THEMES[ui.theme] || THEMES.meadow;
     themeId = ui.theme;
     Sim.useLanes(G);
-    if (g3key !== themeId + BR.length) build3d();
+    g3fx = G.feat && G.feat.arena ? G.arena : '';
+    if (g3key !== themeId + BR.length + g3fx) build3d();
+    const [dusk, night] = skyOf(G);
+    light3d(dusk, night);
     const key = flip + '|' + W + '|' + H;
     if (camKey !== key) {
       fitCam();
@@ -3837,6 +4163,8 @@ const R = (() => {
     }
     G3.begin();
     decals3d(dt);
+    bridges3d(G);
+    field3d(G, dt, night);
     if (ui.drag && ui.drag.overArena && ui.drag.def.type !== 'spell' && !ui.drag.def.anywhere) zone3d(G);
     for (const r of G.ruins) {
       G3.push();
@@ -3847,6 +4175,11 @@ const R = (() => {
     const list = [];
     for (const e of G.ents) {
       const v = updVis(e, G, alpha, dt);
+      if (e.k === 'troop' && Sim.hidden(G, e)) {
+        // in a thicket: the other side sees nothing, you see your own troops faintly
+        if (e.owner !== me) continue;
+        v.faint = true;
+      } else v.faint = false;
       list.push({ e, v });
       ent3d(e, v, G, dt);
     }
@@ -3868,6 +4201,7 @@ const R = (() => {
       vign.g.addColorStop(1, 'rgba(40,20,10,0.38)');
     }
     weather(dt);
+    sandOverlay(G, dt);
     if (!ui.noHud) for (const it of list) bars3d(it.e, it.v, G);
     for (const p of ov) {
       const f = p.life / p.max;
@@ -3966,7 +4300,7 @@ const R = (() => {
       }
       return;
     }
-    if (e.hp >= e.maxHp && e.k !== 'bld') return;
+    if ((e.hp >= e.maxHp && e.k !== 'bld') || e.boss) return; // a boss has the big bar at the top
     const top = v.top || 1.4,
       q = PJ(v.wx, v.wy, top + 0.15),
       sc0 = SCA(v.wx, v.wy);

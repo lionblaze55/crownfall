@@ -1610,6 +1610,111 @@ const A3 = (() => {
     po();
     po();
   }
+  // The comeback Barricade: sharpened logs behind two beams, with the owner's colours.
+  function barricade(Tm, st) {
+    P('cube', '#6a4c30', 0, 0.06, 0, 1.0, 0.06, 0.2);
+    for (let i = 0; i < 7; i++) {
+      const x = -0.84 + i * 0.28,
+        h = 0.36 + ((i * 7) % 3) * 0.05;
+      P('hex', i % 2 ? WOOD : '#9a6c40', x, h, 0, 0.14, h, 0.14);
+      P('cone', '#d9b48a', x, h * 2 + 0.1, 0, 0.13, 0.12, 0.13);
+    }
+    for (const y of [0.25, 0.58]) P('cube', DWOOD, 0, y, 0.14, 0.98, 0.05, 0.04);
+    P('cube', Tm.main, 0, 0.42, 0.19, 0.2, 0.22, 0.015);
+    P('cube', Tm.light, 0, 0.42, 0.21, 0.07, 0.07, 0.01);
+  }
+  // The bosses: one hulking golem, dressed three ways.
+  const GOLEMS = {
+    gravemaw: { a: '#ddd5c0', b: '#a89f8c', dk: '#4a4254', glow: '#a4ff6a' },
+    cinderhulk: { a: '#4a3c40', b: '#33282c', dk: '#1e1618', glow: '#ff7a2a' },
+    rimeheart: { a: '#a8cfe8', b: '#6f9cc0', dk: '#3f6486', glow: '#d6fbff' },
+  };
+  function golem(id, st) {
+    const g = GOLEMS[id],
+      walk = st.mv > 0.1 ? Math.sin(st.w) : 0,
+      br = Math.sin(st.t * 1.6) * 0.015;
+    // arms: up while winding up, down hard on the hit
+    const up = st.q > 0 ? Math.min(1, st.q * 1.3) : 0,
+      hit = st.rec < 0.3 ? 1 - st.rec / 0.3 : 0;
+    // legs
+    for (const s of [-1, 1]) {
+      const f = walk * s;
+      P('box', g.b, s * 0.2, 0.17, f * 0.12, 0.12, 0.17, 0.13);
+      P('box', g.dk, s * 0.21, 0.05, 0.04 + f * 0.14, 0.15, 0.055, 0.19);
+    }
+    pu();
+    T(0, 0.36 + Math.abs(walk) * 0.02 + br, 0);
+    RX(0.1 + hit * 0.3 - up * 0.15);
+    P('ico', g.b, 0, 0.05, 0, 0.3, 0.2, 0.25);
+    P('lo', g.a, 0, 0.36, 0.0, 0.42, 0.32, 0.32);
+    // the core in its chest beats faster with every phase
+    const beat = 0.075 + 0.015 * Math.sin(st.t * (3 + (st.heat || 0) * 3));
+    P('ico', g.glow, 0, 0.36, 0.29, beat, beat * 1.2, 0.06, undefined, 1, 0);
+    const cp = G3.wp(0, 0.36, 0.34);
+    G3.bill(cp[0], cp[1], cp[2], 1.5 + (st.heat || 0) * 0.5, g.glow, 0.4, 0, 0, 0, 1, 1);
+    for (const s of [-1, 1]) {
+      // shoulder, arm and fist
+      pu();
+      T(s * 0.44, 0.5, 0);
+      P('ico', g.a, 0, 0.02, 0, 0.18, 0.17, 0.19);
+      RX(-up * 2.5 - hit * 0.9 + walk * -s * 0.35);
+      RZ(s * 0.16);
+      P('box', g.b, s * 0.03, -0.2, 0, 0.085, 0.17, 0.1);
+      P('lo', g.a, s * 0.04, -0.44, 0.03, 0.16, 0.16, 0.17);
+      if (id === 'cinderhulk') P('cube', g.glow, s * 0.03, -0.24, 0.1, 0.03, 0.1, 0.012, undefined, 1, 0);
+      po();
+      if (id === 'rimeheart')
+        for (let i = 0; i < 3; i++) {
+          pu();
+          T(s * (0.4 + i * 0.07), 0.62, -0.05 + i * 0.05);
+          RZ(-s * (0.2 + i * 0.3));
+          P('pyr', '#e6fbff', 0, 0.12, 0, 0.055, 0.17 - i * 0.03, 0.055, 0.92);
+          po();
+        }
+    }
+    // head
+    pu();
+    T(0, 0.7, 0.13);
+    P('box', g.a, 0, 0.04, 0, 0.15, 0.13, 0.14);
+    P('box', g.b, 0, -0.08, 0.03, 0.12, 0.05, 0.12);
+    for (const s of [-1, 1]) P('cube', g.glow, s * 0.062, 0.045, 0.142, 0.033, 0.024, 0.008, undefined, 1, 0);
+    P('cube', g.dk, 0, -0.025, 0.145, 0.08, 0.012, 0.006);
+    if (id === 'gravemaw')
+      for (const s of [-1, 1]) {
+        pu();
+        T(s * 0.13, 0.13, 0);
+        RZ(-s * 0.75);
+        P('pyr', '#f2ead6', 0, 0.14, 0, 0.045, 0.17, 0.045);
+        po();
+      }
+    else if (id === 'cinderhulk')
+      for (let i = 0; i < 3; i++) {
+        const fl = 0.12 + Math.abs(Math.sin(st.t * 6 + i * 2)) * 0.09;
+        P('pyr', i === 1 ? '#ffd04a' : g.glow, -0.08 + i * 0.08, 0.16 + fl * 0.5, 0, 0.05, fl, 0.05, undefined, 1, 0);
+      }
+    else
+      for (let i = 0; i < 5; i++)
+        P('pyr', '#e6fbff', -0.12 + i * 0.06, 0.2 + (i === 2 ? 0.06 : 0), 0, 0.028, 0.08 + (2 - Math.abs(i - 2)) * 0.04, 0.03);
+    po();
+    if (id === 'gravemaw')
+      for (let i = 0; i < 3; i++)
+        for (const s of [-1, 1]) {
+          pu();
+          T(s * 0.14, 0.22 + i * 0.12, 0.28);
+          RZ(s * 0.25);
+          P('cube', '#f6efdc', 0, 0, 0, 0.1, 0.022, 0.03);
+          po();
+        }
+    if (id === 'cinderhulk')
+      for (let i = 0; i < 4; i++) {
+        pu();
+        T((i % 2 ? 1 : -1) * 0.13, 0.35 + i * 0.09, -0.27);
+        RX(-0.9);
+        P('pyr', g.dk, 0, 0.1, 0, 0.07, 0.17, 0.07);
+        po();
+      }
+    po();
+  }
   // The Amber Well.
   function pump(Tm, st) {
     const k = Math.sin(st.t * 2.2) * 0.5 + 0.5;
@@ -1690,6 +1795,14 @@ const A3 = (() => {
         break;
       case 'sunlance':
         sunlance(Tm, st);
+        break;
+      case 'wall':
+        barricade(Tm, st);
+        break;
+      case 'gravemaw':
+      case 'cinderhulk':
+      case 'rimeheart':
+        golem(id, st);
         break;
       case 'pump':
         pump(Tm, st);
@@ -2295,6 +2408,9 @@ const A3 = (() => {
           bonehorde: 0.95,
           bomber: 0.9,
           archers: 1.0,
+          gravemaw: 0.95,
+          cinderhulk: 0.95,
+          rimeheart: 0.98,
         }[id] || 1.05;
       const cy = d.air ? 0.55 : id === 'sprite' ? 0.4 : 0.62 * big;
       img = G3.renderOff(

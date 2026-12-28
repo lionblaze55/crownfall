@@ -79,5 +79,71 @@ const BATTLES = [
     );
     await shot('battle-' + theme);
   }
+  // after nightfall, a boss fight, and a Gauntlet reward
+  await page.evaluate(BOT => {
+    const start = o => {
+      Battle.pause(false);
+      Battle.start({ mode: 'ai', me: 0, aiProf: BOT, feat: ALL_FEAT, oppSub: '', ...o });
+      Battle.setAi2(BOT);
+    };
+    window.still = (o, seconds) => {
+      start(o);
+      Battle.ff(20 * (seconds - 6));
+      for (let i = 0; i < 180; i++) Battle.frame(1 / 30);
+      for (const p of Battle.S.players) p.offer = null;
+      Battle.S.players[0].e = 500;
+      Battle.frame(1 / 60);
+      Battle.pause(true);
+    };
+  }, BOT);
+  await page.evaluate(() =>
+    still(
+      {
+        seed: 5,
+        theme: 'meadow',
+        names: ['Rowan', STAGES[12].name],
+        decks: [['lancer', 'hexwitch', 'bats', 'bonehorde', 'giant', 'fireball', 'sister', 'brutes'], STAGES[12].deck],
+        oppAvatar: Art.avatar(STAGES[12].av, 96, 1),
+      },
+      132,
+    ),
+  );
+  await shot('night');
+  await page.evaluate(() => {
+    const deck = ['lancer', 'rifleman', 'whelp', 'valkyrie', 'giant', 'fireball', 'archers', 'brutes'];
+    still(
+      {
+        seed: 8,
+        theme: BOSSES.gravemaw.theme,
+        boss: 'gravemaw',
+        len: BOSS_LEN,
+        rules: { erate: [1, 0.6] },
+        allyProf: STAGES[9].ai,
+        names: ['Rowan', 'Gravemaw', 'Wren'],
+        oppSub: 'with Wren',
+        decks: [deck, BOSSES.gravemaw.deck, STAGES[3].deck],
+      },
+      62,
+    );
+  });
+  await shot('boss');
+  await page.evaluate(() => {
+    Battle.stop();
+    document.getElementById('hudBtns').classList.remove('on');
+    const deck = ['giant', 'zap', 'archers', 'arrows', 'spearlings', 'knight', 'brutes', 'bomber'];
+    const foe = { name: 'Sir Moss', av: STAGES[4].av, theme: 'meadow', deck: STAGES[4].deck, quote: '' };
+    Save.d.run = {
+      n: 4,
+      deck,
+      perks: { hide: 1, well: 2 },
+      foe,
+      offer: [{ card: 'whelp' }, { card: 'stormcaller' }, { perk: 'ember' }],
+    };
+    Save.d.runBest = 7;
+    UI.show('run');
+    document.getElementById('toast').style.visibility = 'hidden';
+  });
+  await wait(900);
+  await shot('gauntlet');
   await browser.close();
 })();

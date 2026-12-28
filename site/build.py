@@ -44,6 +44,7 @@ WIKI = [
     ("How-to-play", "How to play"),
     ("Cards", "Cards"),
     ("Campaign", "Campaign"),
+    ("Game-modes", "Game modes"),
     ("Multiplayer", "Multiplayer"),
     ("Troubleshooting", "Troubleshooting"),
     ("Architecture", "Architecture"),

@@ -218,4 +218,227 @@ function deploy(card, owner, x, y) {
     'other lane layouts replay exactly: ' + same.join(', '),
   );
 }
+
+// ---------- the twists: night, arenas, bridges, powers, perks and bosses
+const { ALL_FEAT, REGIONS, BOSSES, BRIDGE, THICKETS, POWER_IDS, WHEN } = ctx;
+const T = ctx.TICK;
+// A match with no bots: run(S, ticks) steps it, put(S, p, card, x, y) plays a card for free and returns what it made.
+const fresh = o => Sim.create({ seed: 5, decks: [ctx.DEFAULT_DECK, ctx.DEFAULT_DECK], ...o });
+const run = (S, n, each) => {
+  for (let i = 0; i < n && !S.over; i++) {
+    S.ev = [];
+    Sim.step(S, []);
+    if (each) each(S);
+  }
+};
+const put = (S, p, c, x, y) => {
+  const had = new Set(S.ents.map(e => e.id));
+  S.players[p].e = 560;
+  S.players[p].hand[0] = c;
+  S.ev = [];
+  Sim.step(S, [{ p, c, x, y }]);
+  return S.ents.filter(e => !had.has(e.id));
+};
+
+{
+  const hashes = (o, decks, bots) =>
+    [0, 1].map(() => {
+      ctx.reseed(77);
+      return Sim.hash(playGame(ctx, decks, bots, { seed: 31, ...o }));
+    });
+  const two = [STAGES[3].deck, STAGES[8].deck],
+    bot = STAGES[9].ai;
+  const bad = REGIONS.map(r => r.id).filter(arena => {
+    const [a, b] = hashes({ feat: ALL_FEAT, arena, perks: [{ more: 1, well: 2, second: 1 }, {}] }, two, [bot, bot]);
+    return a !== b;
+  });
+  for (const boss of Object.keys(BOSSES)) {
+    const [a, b] = hashes({ feat: ALL_FEAT, boss, len: ctx.BOSS_LEN }, [two[0], BOSSES[boss].deck, two[1]], [bot, bot, bot]);
+    if (a !== b) bad.push(boss);
+  }
+  check(!bad.length, 'every arena and boss fight replays exactly with all twists on' + (bad.length ? ': not ' + bad : ''));
+
+  // the state sent to a phone that fell out of step carries everything
+  ctx.reseed(5);
+  const S = fresh({ feat: ALL_FEAT, arena: 'ice' });
+  const bots = [0, 1].map(i => new ctx.AIPlayer(i, bot, { seat: i }));
+  const step = (X, cs) => ((X.ev = []), Sim.step(X, cs));
+  for (let i = 0; i < 1500; i++)
+    step(
+      S,
+      bots.map((b, p) => ({ ...b.tick(S), p })).filter(c => c.c),
+    );
+  const C = Sim.restore(Sim.serialize(S));
+  {
+    for (let i = 0; i < 400; i++) {
+      step(S, []);
+      step(C, []);
+    }
+    check(Sim.hash(S) === Sim.hash(C), 'a match goes on the same from a sent state');
+  }
+}
+{
+  const S = fresh({ feat: { day: true } });
+  const before = Sim.phase(S);
+  const day = put(S, 0, 'bonehorde', 9, 25)[0].maxHp;
+  while (S.tick < S.x2T) run(S, 1);
+  const night = put(S, 0, 'bonehorde', 9, 25)[0].maxHp;
+  check(
+    before === 1 && Sim.phase(S) === 2 && Math.abs(night / day - WHEN.bonehorde.night.hp) < 0.02,
+    `night falls with double mana, and skeletons get tougher (${day} to ${night} health)`,
+  );
+  check(Sim.phase(fresh({})) === 0, 'without the twist there is no time of day');
+}
+{
+  // a broken bridge sends troops round by the other one, and comes back
+  const S = fresh({ feat: { bridge: true } });
+  put(S, 0, 'giant', 3.5, 18);
+  S.br[0].w = BRIDGE.cap;
+  let lanes = new Set(),
+    down = 0,
+    crossed = 0;
+  run(S, BRIDGE.warn + 2);
+  check(S.br[0].d > 0 && S.br[1].d === 0, 'a worn bridge breaks and the other one holds');
+  const [g] = put(S, 0, 'knight', 3.5, 19);
+  run(S, 600, () => {
+    if (S.br[0].d > 0) down++;
+    if (g.hp > 0 && g.y < 16.2 && g.y > 15.2) lanes.add(g.x < 9 ? 0 : 1);
+    if (g.y < 14) crossed = 1;
+  });
+  check(down > 200 && down <= BRIDGE.down && S.br[0].d === 0, `it is rebuilt after ${BRIDGE.down / T} seconds`);
+  check(crossed && lanes.size === 1 && lanes.has(1), 'troops walk round by the bridge that stands');
+}
+{
+  const S = fresh({ feat: { arena: true }, arena: 'forest' });
+  const [k] = put(S, 0, 'knight', THICKETS[0][0], THICKETS[0][1]);
+  run(S, 20);
+  k.x = THICKETS[0][0];
+  k.y = THICKETS[0][1];
+  k.last = k.hitT = -999;
+  check(Sim.hidden(S, k), 'a troop in a thicket is hidden');
+  k.last = S.tick;
+  check(!Sim.hidden(S, k), 'and gives itself away by attacking');
+}
+{
+  const S = fresh({ feat: { arena: true }, arena: 'lava' });
+  let hurt = 0,
+    warned = 0,
+    on = 0;
+  run(S, 60 * T, () => {
+    for (const e of S.ev) {
+      if (e.e === 'arenawarn') warned = warned || S.tick;
+      if (e.e === 'arena' && e.on) {
+        on = on || S.tick;
+        const [g] = put(S, 0, 'giant', 9, 25);
+        g.x = ctx.BR[S.fx.lane];
+        g.y = 16;
+        g.dep = 0;
+        const hp = g.hp;
+        run(S, 20);
+        hurt = hurt || hp - g.hp;
+      }
+    }
+  });
+  check(warned && on > warned && hurt > 0, `lava warns before it washes over a bridge, and burns (${hurt} damage)`);
+}
+{
+  const S = fresh({ feat: { power: true } });
+  const tower = S.ents.find(e => e.k === 'tower' && e.owner === 0 && !e.king);
+  tower.hp = 0;
+  run(S, 2);
+  const offer = S.players[0].offer;
+  check(offer && offer.length === 3 && new Set(offer).size === 3 && !S.players[1].offer, 'losing a tower offers three powers');
+  Sim.step(S, [{ p: 0, c: '!nonsense', x: 0, y: 0 }]);
+  Sim.step(S, [{ p: 1, c: '!' + offer[0], x: 0, y: 0 }]);
+  check(S.players[0].offer === offer, 'only the powers on offer can be picked, and only by their player');
+  const broke = POWER_IDS.filter(id => {
+    const X = fresh({ feat: { power: true } });
+    put(X, 0, 'knight', 9, 24);
+    put(X, 1, 'knight', 9, 9);
+    X.players[0].e = 100;
+    X.players[0].offer = [id, 'surge', 'wall'];
+    X.ents[0].hp = Math.min(X.ents[0].hp, 900);
+    const n = X.ents.length,
+      foe = X.ents.find(e => e.k === 'troop' && e.owner === 1),
+      own = X.ents.find(e => e.k === 'troop' && e.owner === 0),
+      mine = X.ents.filter(e => e.k === 'tower' && e.owner === 0);
+    foe.y = 20;
+    own.hp = 100;
+    for (const t of mine) t.hp = Math.round(t.maxHp / 2);
+    const foeHp = foe.hp;
+    X.ev = [];
+    Sim.step(X, [{ p: 0, c: '!' + id, x: 0, y: 0 }]);
+    const did = {
+      surge: X.players[0].e > 250,
+      wall: X.ents.some(e => e.card === 'wall'),
+      rally: own.hp > 100 && own.rage > 0,
+      quake: foe.hp < foeHp && foe.stun > 0,
+      masons: mine.every(t => t.hp > t.maxHp * 0.6),
+      guard: X.ents.length === n + 3,
+    };
+    return !did[id] || X.players[0].offer;
+  });
+  check(!broke.length, 'every comeback power does its job' + (broke.length ? ': not ' + broke : ''));
+}
+{
+  const S = fresh({ perks: [{ hide: 2, stone: 1, early: 1, more: 1 }, {}] });
+  const [t0, t1] = [0, 1].map(p => S.ents.find(e => e.k === 'tower' && e.owner === p && e.king).maxHp);
+  const mana = S.players[0].e - S.players[1].e;
+  const a = put(S, 0, 'goblins', 9, 24),
+    b = put(S, 1, 'goblins', 9, 8);
+  check(
+    a.length === b.length + 1 && a[0].maxHp > b[0].maxHp && t0 > t1 && mana > 0,
+    `perks work: ${a.length} Scamps, tougher troops and towers, more mana`,
+  );
+}
+{
+  // a boss fight: no enemy towers, the partner has a hand of their own, and killing the boss wins
+  const S = fresh({
+    boss: 'gravemaw',
+    decks: [ctx.DEFAULT_DECK, BOSSES.gravemaw.deck, ctx.DEFAULT_DECK],
+    len: ctx.BOSS_LEN,
+    feat: ALL_FEAT,
+  });
+  const boss = S.ents.find(e => e.boss);
+  const [ally] = put(S, 2, 'knight', 9, 24);
+  check(
+    S.ents.filter(e => e.k === 'tower').length === 3 && boss && ally.owner === 0 && S.players.length === 3,
+    'a boss fight has one castle, a boss, and two players on one side',
+  );
+  run(S, 100);
+  boss.hp = 0;
+  run(S, 2);
+  check(S.over && S.winner === 0 && S.players[0].crowns === 3, 'bringing down the boss wins, with a crown per tower left');
+  const L = fresh({ boss: 'gravemaw', decks: [ctx.DEFAULT_DECK, BOSSES.gravemaw.deck, ctx.DEFAULT_DECK], len: ctx.BOSS_LEN });
+  run(L, 9999);
+  check(
+    L.over && L.winner === 1 && L.tick <= ctx.BOSS_LEN * T,
+    `with nobody defending, the boss wins (${Math.round(L.tick / T)}s)`,
+  );
+}
+{
+  // nobody gets stuck: with every twist on, no ground troop stands around with nothing to do for long
+  let stuck = 0,
+    seen = 0;
+  for (let g = 0; g < 12; g++) {
+    ctx.reseed(g + 40);
+    const still = new Map();
+    playGame(ctx, [STAGES[(g * 3) % 30].deck, STAGES[(g * 5 + 2) % 30].deck], [STAGES[12].ai, STAGES[12].ai], {
+      seed: g + 9,
+      feat: ALL_FEAT,
+      arena: REGIONS[g % 6].id,
+      onTick: S => {
+        for (const e of S.ents) {
+          if (e.k !== 'troop' || e.hp <= 0) continue;
+          const o = still.get(e.id);
+          if (!o) seen++;
+          if (!o || Math.abs(o.x - e.x) + Math.abs(o.y - e.y) > 0.4 || e.stun || e.frz || S.tick - e.last < 60)
+            still.set(e.id, { x: e.x, y: e.y, t: S.tick });
+          else if (S.tick - o.t === 160) stuck++;
+        }
+      },
+    });
+  }
+  check(stuck / seen < 0.01, `with every twist on, troops don't get stuck (${stuck} of ${seen})`);
+}
 done();

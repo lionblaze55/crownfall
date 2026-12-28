@@ -26,8 +26,16 @@ This needs the Android app on both phones, but no internet.
 
 ## Match rules
 
-Whoever creates the room sets the match length (1, 2, 3, 5 or 8 minutes), mana rate, starting mana and arena at the top
-of the screen. **Standard** puts them back to normal. Everyone plays with their own deck and the same tower and troop strength.
+Whoever creates the room sets the rules at the top of the screen: match length (1, 2, 3, 5 or 8 minutes), mana rate,
+starting mana, arena and which [twists](How-to-play.md#twists) are on. **Standard** puts them back to normal. Both players
+have the same tower and troop strength.
+
+You play with your own decks, or [draft](Game-modes.md#draft) them from the same 18 cards.
+
+## Boss fight together
+
+Under **Game**, choose **Boss fight together** and a boss. You'll hold one castle side by side instead of fighting each
+other. See [Game modes](Game-modes.md#boss-fights).
 
 ## When the connection is slow
 
