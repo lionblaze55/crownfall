@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.12.0
+
+- **Ten new cards**, which makes 50.
+  - Seven lava troops: **Emberlings**, **Cinderbows**, **Slagback**, **Magmancer**, **Obsidian Guard**, **Magma Golem** and
+    **Salamander**. Fire and lava do nothing to them.
+  - **Bridge Troll**, a big one with a club. His wounds close when nobody hits him for a moment.
+  - **Phoenix**, which leaves an egg when it dies and comes back if nobody breaks it.
+  - **Batmother**, a witch with bats in her cloak.
+- **Burning.** Some cards set what they hit on fire, and it goes on losing health for a few seconds. Freezing puts it out.
+- **Lava pools** stay on the ground for a while and hurt enemy troops that walk through.
+- **Chests hold fewer cards**: one, two, three and five instead of two, three, five and eight. Uncommon and better cards are
+  also less likely. Knight’s, Royal and Sunfall Chests cost a little less.
+- New players now start with a Squire’s Crate, a Knight’s Chest and a Royal Chest.
+- Cinderhulk brings some lava troops.
+
+Your progress stays. For multiplayer, both players need to update.
+
 ## 1.11.0
 
 **On Android, uninstall Crownfall before you install this version.** It's signed with a new key, so Android won't install it

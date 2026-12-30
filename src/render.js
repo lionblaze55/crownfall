@@ -467,6 +467,48 @@ const R = (() => {
         grow: -0.6,
       });
   }
+  // Every frame: flames on whatever is burning, bubbles on the lava. Rates are per second.
+  function embers(G, dt) {
+    for (const e of G.ents) {
+      if (!(e.burn > 0) || e.frz > 0) continue;
+      const v = vis.get(e.id);
+      if (!v || Math.random() > dt * (16 + e.r * 22)) continue;
+      const a = rr(0, TAU),
+        d = e.r * rr(0.85, 1.15) + 0.08,
+        top = (v.top || 1.4) * (e.k === 'tower' ? 0.9 : 0.75);
+      P({
+        t: 'flame',
+        x: e.x + Math.cos(a) * d,
+        y: e.y + Math.sin(a) * d,
+        z: (e.air ? 1.4 : 0.1) + rr(0, e.air ? 0.5 : top),
+        vx: 0,
+        vy: 0,
+        vz: rr(1, 1.9),
+        max: rr(0.3, 0.55),
+        sz: rr(0.24, 0.42),
+        grow: -0.7,
+      });
+    }
+    for (const q of G.pools || []) {
+      if (Math.random() > dt * 7 * q.r * q.r) continue;
+      const a = rr(0, TAU),
+        d = Math.sqrt(Math.random()) * q.r * 0.85;
+      P({
+        t: 'flame',
+        x: q.x + Math.cos(a) * d,
+        y: q.y + Math.sin(a) * d,
+        z: 0.05,
+        vx: 0,
+        vy: 0,
+        vz: rr(0.5, 1.3),
+        max: rr(0.25, 0.5),
+        sz: rr(0.1, 0.22),
+        grow: -0.6,
+      });
+    }
+  }
+  // How far a pool has spread, 0..1: it pours out quickly and shrinks at the end.
+  const poolSize = q => Math.min(1, (q.T - q.t) / 6 + 0.25) * Math.min(1, 0.35 + q.t / 16);
   // Tumbling chunks.
   function debris(x, y, n, col, pw) {
     for (let i = 0; i < n; i++) {
@@ -799,7 +841,15 @@ const R = (() => {
         case 'death': {
           const d = UNITS[ev.card] || {};
           const big = (d.vis || 1) > 1.3;
-          if (ev.k === 'bld') {
+          if (ev.card === 'egg') {
+            debris(ev.x, ev.y, 9, '#ffb84a', 0.8);
+            puff(ev.x, ev.y, 4, '#6a5a58', 0.4, 0.8);
+          } else if (d.fireproof && ev.card !== 'obsidian') {
+            // the lava troops go up in flames
+            fire(ev.x, ev.y, big ? 16 : 7, big ? 1 : 0.55, 1.5);
+            debris(ev.x, ev.y, big ? 12 : 5, '#4a3c40', big ? 0.9 : 0.6);
+            puff(ev.x, ev.y, big ? 7 : 3, '#5a5050', big ? 0.8 : 0.4, 1.2);
+          } else if (ev.k === 'bld') {
             debris(ev.x, ev.y, 14, ev.card === 'tomb' ? '#a8a497' : '#7f8a94', 1);
             puff(ev.x, ev.y, 8, '#9a958c', 0.7, 1.2);
             shake = Math.max(shake, 2);
@@ -968,6 +1018,33 @@ const R = (() => {
           ring(ev.x, ev.y, 0.2, 1.4, '#ffe27a', 0.3, 0.15);
           shake = Math.max(shake, 3);
           break;
+        case 'pool':
+          fire(ev.x, ev.y, ev.r > 1.2 ? 12 : 4, ev.r * 0.7, 1.4);
+          ring(ev.x, ev.y, 0.2, ev.r, '#ffb04a', 0.35, 0.16);
+          break;
+        case 'regen': {
+          const v = vis.get(ev.id);
+          for (let i = 0; i < 2; i++)
+            P({
+              t: 'spark',
+              x: ev.x + rr(-0.5, 0.5),
+              y: ev.y + rr(-0.3, 0.3),
+              z: rr(0.3, (v && v.top) || 1.4),
+              vx: 0,
+              vy: 0,
+              vz: rr(0.8, 1.5),
+              g: -1,
+              max: rr(0.5, 0.8),
+              sz: rr(0.06, 0.1),
+              col: '#8dff7a',
+            });
+          break;
+        }
+        case 'hatch':
+          explosion(ev.x, ev.y, 1.8, { noDecal: true, ring: '#ffe27a' });
+          ring(ev.x, ev.y, 0.3, 2.2, '#fff0b0', 0.5, 0.2);
+          fire(ev.x, ev.y, 14, 0.9, 2.2);
+          break;
         case 'spawn': {
           puff(ev.x, ev.y, 4, '#7a6a52', 0.4, 0.6);
           debris(ev.x, ev.y, 4, '#6b5a40', 0.5);
@@ -996,6 +1073,13 @@ const R = (() => {
         break;
       case 'orb':
         explosion(ev.x, ev.y, 1.0, { ring: '#ff9a3a' });
+        break;
+      case 'ember':
+        sparks(ev.x, ev.y, 5, '#ffb04a', 0.8, ev.air ? 1.4 : 0.5);
+        break;
+      case 'lava':
+        fire(ev.x, ev.y, 6, 0.6, 1.6);
+        debris(ev.x, ev.y, 4, '#4a3c40', 0.6);
         break;
       case 'bomb':
         explosion(ev.x, ev.y, 1.0, { smoke: '#5a5550' });
@@ -1232,6 +1316,20 @@ const R = (() => {
       }
       drawDecal(d);
     }
+    for (const q of G.pools || []) {
+      const k = poolSize(q);
+      for (const [f, col] of [
+        [1, '#4a2018'],
+        [0.9, '#e8501a'],
+        [0.6, '#ffb030'],
+      ]) {
+        c.fillStyle = col;
+        c.beginPath();
+        c.ellipse(X(q.x), Y(q.y), q.r * S * k * f, q.r * S * k * f * 0.9, 0, 0, TAU);
+        c.fill();
+      }
+    }
+    embers(G, dt);
     if (ui.drag && ui.drag.overArena && ui.drag.def.type !== 'spell' && !ui.drag.def.anywhere) zoneOverlay(G);
     field2d(G);
     // ruins
@@ -1652,6 +1750,7 @@ const R = (() => {
     };
     if (e.k === 'bld') st.aim = Math.atan2(v.fy, v.fx);
     for (const [on, col] of [
+      [e.burn > 0, 'rgba(255,140,30,0.55)'],
       [e.rage > 0, 'rgba(255,90,42,0.5)'],
       [e.slow > 0, 'rgba(159,220,255,0.6)'],
     ])
@@ -1859,6 +1958,8 @@ const R = (() => {
           break;
         }
         case 'fire':
+        case 'ember':
+        case 'lava':
         case 'orb': {
           if (Math.random() < 0.7) P({ t: 'fire', x: ix, y: iy, z, vx: 0, vy: 0, vz: 0.2, max: 0.25, sz: 0.25, grow: -1 });
           const g = c.createRadialGradient(sx, sy, 1, sx, sy, S * 0.35);
@@ -2036,6 +2137,7 @@ const R = (() => {
           g.fill();
           break;
         }
+        case 'flame':
         case 'fire': {
           const r = Math.max(0.5, p.sz * S * (1 + f * (p.grow || 0)));
           g.globalCompositeOperation = 'lighter';
@@ -3710,6 +3812,11 @@ const R = (() => {
       const f = Math.min(1, Math.max(0, (e.y - (RY0 - 0.4)) / 2.8));
       z = Math.sin((e.owner === 0 ? 1 - f : f) * Math.PI) * 1.4;
     }
+    if (e.card === 'salamander' && e.y > RY0 - 0.3 && e.y < RY1 + 0.3 && e.deploy <= 0) {
+      const f = Math.min(1, Math.max(0, (e.y - (RY0 - 0.3)) / 2.6));
+      z = -Math.sin(f * Math.PI) * 0.34; // half under water
+      if (Math.random() < 0.25) ring(e.x, e.y, 0.3, 0.9, '#e8f6ff', 0.4, 0.05);
+    }
     let alpha = 1,
       drop = 0,
       sq = 1;
@@ -3756,7 +3863,7 @@ const R = (() => {
       spawnShake: v.spawnShake,
       yaw: v.yaw,
       shield: e.shield > 0,
-      heat: e.boss ? e.phase : e.tgt && e.ramp ? v.heat || 0 : 0,
+      heat: e.boss ? e.phase : e.hatT ? 1 - e.hatT / (d.hatchT * TICK) : e.tgt && e.ramp ? v.heat || 0 : 0,
     };
     if (e.frz > 0 || e.stun > 0) {
       st.mv = 0;
@@ -3767,6 +3874,8 @@ const R = (() => {
     // war drums: a hot pulse underfoot; slowed: a pale blue one
     if (e.rage > 0) G3.bill(ix, 0.04, iy, e.r * 1.7 + 0.25, '#ff5a2a', 0.45 + 0.25 * Math.sin(time * 14), 0, 1);
     if (e.slow > 0) G3.bill(ix, 0.045, iy, e.r * 1.5 + 0.2, '#9fdcff', 0.6, 0, 1);
+    // on fire: a flickering glow round it
+    if (e.burn > 0) G3.bill(ix, z + 0.6, iy, e.r * 2 + 0.6, '#ff6a1a', 0.4 + 0.15 * Math.sin(time * 17 + v.seed), 0, 0, 0, 1, 1);
     // shadow
     const sr = (e.k === 'bld' ? e.r * 0.95 : e.r * 1.15 * Math.max(0.85, d.vis || 1)) * (e.air ? 0.85 : 1);
     G3.bill(ix, 0.025, iy, sr, '#1a1020', (e.air ? 0.22 : 0.32) * (drop > 0 ? Math.max(0.2, 1 - drop / 6) : 1), 0, 1);
@@ -3836,6 +3945,27 @@ const R = (() => {
         case 'spit':
           G3.part('sph', '#b47cff', ix, z, iy, 0.09, 0.09, 0.09, undefined, 0.8, 0);
           G3.bill(ix, z, iy, 0.3, '#c89cff', 0.6, 0, 0, 0, 1, 1);
+          break;
+        case 'ember':
+          if (Math.random() < 0.6) P({ t: 'fire', x: ix, y: iy, z, vx: 0, vy: 0, vz: 0.2, max: 0.25, sz: 0.14, grow: -1 });
+          G3.push();
+          G3.tr(ix, z, iy);
+          G3.ry(yaw);
+          G3.rx(Math.PI / 2 - pitch);
+          A3.arrow(0.35);
+          G3.pop();
+          G3.bill(ix, z, iy, 0.35, '#ff9a30', 0.85, 0, 0, 0, 1, 1);
+          break;
+        case 'lava':
+          if (Math.random() < 0.8) P({ t: 'fire', x: ix, y: iy, z, vx: 0, vy: 0, vz: -0.3, max: 0.35, sz: 0.2, grow: -1 });
+          G3.push();
+          G3.tr(ix, z, iy);
+          G3.ry(time * 7);
+          G3.rx(time * 5);
+          G3.part('ico', '#4a2a26', 0, 0, 0, 0.19, 0.19, 0.19);
+          G3.part('cube', '#ff8a20', 0, 0, 0, 0.14, 0.14, 0.14, undefined, 1, 0);
+          G3.pop();
+          G3.bill(ix, z, iy, 0.55, '#ff6a20', 0.8, 0, 0, 0, 1, 1);
           break;
         case 'fire':
         case 'orb':
@@ -4003,6 +4133,16 @@ const R = (() => {
           G3.pop();
           break;
         }
+        case 'flame': {
+          // a tongue of fire that stands upright
+          const r = p.sz * (1 - f * 0.7) * 0.62;
+          G3.push();
+          G3.tr(p.x, z, p.y);
+          G3.ry(p.x * 9 + p.life * 3);
+          G3.part('pyr', f < 0.35 ? '#ffc62e' : f < 0.65 ? '#ff8a1a' : '#e8481a', 0, r, 0, r, r * 1.9, r, 1 - f * f * 0.7, 1, 0);
+          G3.pop();
+          break;
+        }
         case 'spark': {
           const r = Math.max(0.03, p.sz * 0.9);
           G3.push();
@@ -4086,6 +4226,31 @@ const R = (() => {
       }
     }
   }
+  // Lava on the ground: a dark crust, the melt, and a few bright spots that drift about in it.
+  function pools3d(G) {
+    for (const q of G.pools || []) {
+      const k = q.r * poolSize(q),
+        s = q.x * 3.7 + q.y;
+      G3.bill(q.x, 0.05, q.y, k * 1.12, '#38171a', 0.85, 2, 1);
+      G3.bill(q.x, 0.056, q.y, k, '#e8481a', 0.95, 2, 1);
+      G3.bill(q.x, 0.062, q.y, k * 0.72, '#ff8a20', 0.9, 2, 1);
+      for (let i = 0; i < 5; i++) {
+        const a = s + i * 1.26 + time * (i % 2 ? 0.35 : -0.25),
+          d = k * (0.25 + (i % 3) * 0.2);
+        G3.bill(
+          q.x + Math.cos(a) * d,
+          0.068,
+          q.y + Math.sin(a) * d,
+          k * (0.16 + 0.05 * Math.sin(time * 3 + i * 2)),
+          '#ffe07a',
+          0.9,
+          2,
+          1,
+        );
+      }
+      G3.bill(q.x, 0.075, q.y, k * 1.7, '#ff6a20', 0.3 + 0.06 * Math.sin(time * 4 + s), 0, 1, 0, 1, 1);
+    }
+  }
   // Tints the tiles where you can't deploy.
   function zone3d(G) {
     for (let j = 0; j < AH; j++)
@@ -4163,6 +4328,8 @@ const R = (() => {
     }
     G3.begin();
     decals3d(dt);
+    pools3d(G);
+    embers(G, dt);
     bridges3d(G);
     field3d(G, dt, night);
     if (ui.drag && ui.drag.overArena && ui.drag.def.type !== 'spell' && !ui.drag.def.anywhere) zone3d(G);

@@ -218,19 +218,19 @@ function live({ perDay, skill, daysOff = 0 }, day0 = 0) {
         cost = c => CARD_PRICE[CARDS[c].rar];
       const wish = d.week.cards.filter(c => !d.unlocked.includes(c)).sort((a, b) => cost(b) - cost(a));
       const buy = wish.find(c => cost(c) <= d.crowns);
-      if (buy && left < 26) {
+      if (buy && left < 34) {
         d.crowns -= cost(buy);
         d.unlocked.push(buy);
       }
-      const goal = left > 26 ? 'crate' : left > 20 ? 'iron' : left > 12 ? 'royal' : 'sunfall';
+      const goal = left > 35 ? 'crate' : left > 28 ? 'iron' : left > 16 ? 'royal' : 'sunfall';
       const hold = left <= 8 && wish.length ? cost(wish[wish.length - 1]) : 0; // near the end, save for a card instead
       while (d.crowns >= CHESTS[goal].price + hold && d.unlocked.length < CARD_IDS.length) {
         Eco.spend(d, CHESTS[goal].price);
         unbox(goal);
       }
     }
-    for (const n of [15, 20, 30, 36, 40]) if (d.unlocked.length >= n && !marks[n]) marks[n] = { day: day + 1, games };
-    if (marks[40]) break;
+    for (const n of [15, 25, 35, 45, 50]) if (d.unlocked.length >= n && !marks[n]) marks[n] = { day: day + 1, games };
+    if (marks[50]) break;
   }
   return marks;
 }
@@ -243,11 +243,11 @@ const people = [
 for (const [name, who] of people) {
   const runs = Array.from({ length: 200 }, () => live(who));
   const mid = (n, k) => runs.map(r => r[n][k]).sort((a, b) => a - b)[100];
-  const cells = [15, 20, 30, 36, 40].map(n => `${n}: ${mid(n, 'day')} (${mid(n, 'games')})`);
+  const cells = [15, 25, 35, 45, 50].map(n => `${n}: ${mid(n, 'day')} (${mid(n, 'games')})`);
   console.log(`    ${name.padEnd(24)}${cells.join('   ')}`);
   if (who.perDay === 5) {
-    check(mid(20, 'day') <= 21, 'a regular player has half the cards within three weeks');
-    check(mid(40, 'day') >= 200 && mid(40, 'day') <= 330, 'and every card after most of a year');
+    check(mid(25, 'day') <= 45, 'a regular player has half the cards within six weeks');
+    check(mid(50, 'day') >= 330 && mid(50, 'day') <= 540, 'and every card after more than a year');
   }
 }
 done();

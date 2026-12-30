@@ -14,14 +14,14 @@ const CARD_PRICE = { common: 400, uncommon: 1000, rare: 2200, epic: 5000, legend
 // least: the last card is never below this tier.
 // prettier-ignore
 const CHESTS = {
-  crate: { n: 'Squire’s Crate', cards: 2, price: 150, odds: [86, 12.5, 1.4, 0.09, 0.01], least: 'common', d: 'Rope, planks and hope.' },
-  iron: { n: 'Knight’s Chest', cards: 3, price: 350, odds: [76, 20, 3.6, 0.35, 0.05], least: 'common', d: 'Iron bands and a proper lock.' },
-  royal: { n: 'Royal Chest', cards: 5, price: 900, odds: [62, 29, 7.5, 1.3, 0.2], least: 'uncommon', d: 'Straight from Aurelian’s vault.' },
-  sunfall: { n: 'Sunfall Chest', cards: 8, price: 2000, odds: [46, 36, 14, 3.4, 0.6], least: 'rare', d: 'Warm to the touch. It hums.' },
+  crate: { n: 'Squire’s Crate', cards: 1, price: 150, odds: [90, 9.1, 0.85, 0.045, 0.005], least: 'common', d: 'Rope, planks and hope.' },
+  iron: { n: 'Knight’s Chest', cards: 2, price: 325, odds: [80, 17, 2.8, 0.18, 0.02], least: 'common', d: 'Iron bands and a proper lock.' },
+  royal: { n: 'Royal Chest', cards: 3, price: 850, odds: [66, 27, 6.2, 0.7, 0.1], least: 'uncommon', d: 'Straight from Aurelian’s vault.' },
+  sunfall: { n: 'Sunfall Chest', cards: 5, price: 1800, odds: [48, 36, 12.8, 2.8, 0.4], least: 'rare', d: 'Warm to the touch. It hums.' },
 };
 const CHEST_IDS = Object.keys(CHESTS);
 // What a new player finds waiting. These three never hold a card they already have.
-const WELCOME = ['crate', 'crate', 'iron'];
+const WELCOME = ['crate', 'iron', 'royal'];
 
 // ---------- what a battle pays
 // win, draw or loss, plus something for every crown (tower) you took, times how hard the battle was.

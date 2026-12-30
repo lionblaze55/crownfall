@@ -17,7 +17,8 @@ For a new card, add a line at the end of `CARDS` (account codes store cards by t
 `audio.js`. Its tier, `rar`, decides which chests it turns up in and what it costs.
 
 The abilities are fields too: `shield`, `slow`, `chain` and `chainRng`, `ramp`, `healEvery` with `healAmt` and `healRad`,
-and `rage` for spells. `node test/rules.js` has a small staged fight for each, which is a good place to copy from.
+`burn`, `pool`, `shotPool`, `fireproof`, `regen`, `swim`, `hatch` with `hatchT`, and `rage` for spells. They're explained
+above `CARDS`. `node test/rules.js` has a small staged fight for each, which is a good place to copy from.
 
 ## Campaign stages
 
@@ -59,8 +60,8 @@ Everything about earning and spending is in [`src/economy.js`](../src/economy.js
 | Free chests for new players | `WELCOME` |
 
 `node test/economy.js` checks the rules, then plays thousands of days and prints how long different players need to collect
-the cards. With the current numbers, five matches a day gets you half the cards in about ten days and all of them in
-about eight and a half months. Run `node tools/cards-page.js` afterwards to update the [store page](Store.md).
+the cards. With the current numbers, five matches a day gets you half the cards in about three weeks and all of them in
+a bit over fifteen months. Run `node tools/cards-page.js` afterwards to update the [store page](Store.md).
 
 How a chest looks is in `LOOKS` and `model` in [`src/chest.js`](../src/chest.js). `TIER_FX` there sets how big the show is
 for each tier.

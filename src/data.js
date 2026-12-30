@@ -34,7 +34,7 @@ const REG_T = 180 * TICK, // normal time: 3 minutes
 const MATCH_LENGTHS = [60, 120, 180, 300, 480];
 // The one place the version is set. The Android build, the release workflow and the updater all read it.
 // Two players need the same version, because they run the same simulation.
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 
 // prettier-ignore
 const RARE = {
@@ -57,6 +57,10 @@ const RARE = {
 //   chain, chainRng  how many enemies its lightning jumps to, and how far;  ramp damage multipliers after 0, 2 and 4
 //   seconds on one target;  healEvery, healAmt, healRad  a healing pulse around the troop;  rage (spells) seconds of
 //   faster movement and attacks each wave gives
+//   burn [damage per second, seconds] sets what it hits on fire;  pool [radius, seconds, damage per second] the lava it
+//   leaves when it dies;  shotPool the same for every shot;  fireproof  fire and lava do nothing to it
+//   regen [health per second, seconds] heals once it hasn't been hurt for that long;  swim  crosses the river anywhere
+//   hatch, hatchT  what a building turns into, and after how many seconds
 //   spells: rad radius, waves hits, waveT ticks between them, tmul share of the damage towers take,
 //   stun and frz seconds, delay ticks (or spd) until it lands
 // prettier-ignore
@@ -72,7 +76,7 @@ const CARDS = {
   bats: { n: 'Duskwings', cost: 3, type: 'troop', rar: 'common', count: 3, hp: 230, dmg: 107, hs: 1.0, spd: 2.0, rng: 1.6, r: 0.3, mass: 2, tg: 'ag', air: true, proj: 'spit', vis: 0.8, tags: ['air', 'aa', 'dps', 'swarm'], d: 'A screeching flock that flies over the river and everything else.' },
   valkyrie: { n: 'Shieldmaiden', cost: 4, type: 'troop', rar: 'uncommon', hp: 1908, dmg: 267, hs: 1.5, spd: 1.0, rng: 0.7, r: 0.5, mass: 7, tg: 'g', splash: 1.6, spin: true, vis: 1.05, tags: ['splash', 'melee', 'mini'], d: 'Spins her axe through everything around her.' },
   whelp: { n: 'Whelp', cost: 4, type: 'troop', rar: 'rare', hp: 1000, dmg: 148, hs: 1.5, spd: 1.5, rng: 3.5, r: 0.55, mass: 6, tg: 'ag', air: true, proj: 'fire', splash: 1.5, vis: 1.1, tags: ['air', 'aa', 'splash'], d: 'A young dragon with a fiery temper. Splash damage from the sky.' },
-  boar: { n: 'Tusk Charger', cost: 4, type: 'troop', rar: 'uncommon', hp: 1900, dmg: 337, hs: 1.6, spd: 2.1, rng: 0.8, r: 0.55, mass: 8, tg: 'b', jump: true, vis: 1.1, tags: ['win', 'fast'], d: 'Leaps the river and charges straight at buildings.' },
+  boar: { n: 'Tusk Charger', cost: 4, type: 'troop', rar: 'uncommon', hp: 1900, dmg: 337, hs: 1.6, spd: 2.1, rng: 0.8, r: 0.55, mass: 8, tg: 'b', jump: true, swim: true, vis: 1.1, tags: ['win', 'fast'], d: 'Leaps the river and charges straight at buildings.' },
   pyro: { n: 'Pyromancer', cost: 5, type: 'troop', rar: 'rare', hp: 640, dmg: 256, hs: 1.4, spd: 1.0, rng: 5.5, r: 0.4, mass: 5, tg: 'ag', proj: 'orb', splash: 1.5, vis: 1.0, tags: ['ranged', 'aa', 'splash', 'support'], d: 'Hurls exploding fireballs into crowds of air and ground troops.' },
   lancer: { n: 'Lancer', cost: 5, type: 'troop', rar: 'epic', hp: 1843, dmg: 392, hs: 1.4, spd: 1.0, rng: 1.2, r: 0.6, mass: 10, tg: 'g', charge: true, vis: 1.2, tags: ['win', 'melee', 'dps'], d: 'After a short run he charges at double speed for double damage.' },
   skybomber: { n: 'Sky Bomber', cost: 5, type: 'troop', rar: 'epic', hp: 1950, dmg: 640, hs: 2.0, spd: 1.0, rng: 0.3, r: 0.6, mass: 8, tg: 'b', air: true, deathDmg: 272, vis: 1.25, tags: ['win', 'air'], d: 'Drifts to buildings and drops heavy bombs. Explodes when popped.' },
@@ -101,12 +105,26 @@ const CARDS = {
   sunlance: { n: 'Sunlance', cost: 5, type: 'building', rar: 'legendary', hp: 1100, dmg: 30, hs: 0.4, rng: 6, r: 0.9, tg: 'ag', life: 35, ramp: [1, 4, 12], vis: 1.0, tags: ['building', 'defense', 'tankkiller'], d: 'A crystal spire. Its beam burns hotter the longer it stays on one target, so it melts tanks and wastes itself on swarms.' },
   stormcaller: { n: 'Stormcaller', cost: 4, type: 'troop', rar: 'legendary', hp: 640, dmg: 170, hs: 1.6, spd: 1.0, rng: 5, r: 0.4, mass: 5, tg: 'ag', chain: 3, chainRng: 3, vis: 1.0, tags: ['ranged', 'aa', 'splash', 'support'], d: 'Her lightning strikes one enemy, then jumps to two more nearby.' },
   mend: { n: 'Mend', cost: 3, type: 'spell', rar: 'rare', heal: 140, waves: 4, waveT: 15, rad: 3.5, delay: 4, tags: ['spell', 'heal'], d: 'Soothing amber light. Heals your troops and buildings in the area four times.' },
+  // added in 1.12: the lava troops, a troll and the Batmother
+  emberlings: { n: 'Emberlings', cost: 2, type: 'troop', rar: 'common', count: 4, hp: 180, dmg: 86, hs: 1.0, spd: 1.75, rng: 0.5, r: 0.28, mass: 1, tg: 'g', burn: [30, 2], fireproof: true, vis: 0.75, tags: ['swarm', 'cheap', 'dps'], d: 'Four sparks with legs. Whatever they bite keeps burning.' },
+  cinderbows: { n: 'Cinderbows', cost: 4, type: 'troop', rar: 'uncommon', count: 2, hp: 390, dmg: 108, hs: 1.1, spd: 1.0, rng: 5, r: 0.35, mass: 3, tg: 'ag', proj: 'ember', burn: [45, 3], fireproof: true, vis: 0.92, tags: ['ranged', 'aa', 'support'], d: 'Two archers with burning arrows. The fire does more than the arrow.' },
+  slagback: { n: 'Slagback', cost: 4, type: 'troop', rar: 'uncommon', hp: 1850, dmg: 205, hs: 1.5, spd: 1.0, rng: 0.8, r: 0.55, mass: 9, tg: 'g', pool: [1.8, 5, 90], fireproof: true, vis: 1.0, tags: ['melee', 'mini'], d: 'A tortoise with a shell full of lava. When it breaks, the lava spills and stays.' },
+  magmancer: { n: 'Magmancer', cost: 5, type: 'troop', rar: 'rare', hp: 700, dmg: 200, hs: 1.7, spd: 1.0, rng: 5.5, r: 0.4, mass: 5, tg: 'g', proj: 'lava', splash: 1.4, shotPool: [1.1, 2, 80], fireproof: true, vis: 1.0, tags: ['ranged', 'splash', 'support'], d: 'Lobs lava at the ground. Every shot leaves a small pool that burns what walks through it.' },
+  obsidian: { n: 'Obsidian Guard', cost: 4, type: 'troop', rar: 'rare', hp: 960, shield: 900, dmg: 240, hs: 1.4, spd: 1.0, rng: 0.8, r: 0.5, mass: 9, tg: 'g', fireproof: true, vis: 1.05, tags: ['melee', 'mini'], d: 'Carries a slab of black glass as a shield. Nothing gets past it until it breaks.' },
+  troll: { n: 'Bridge Troll', cost: 6, type: 'troop', rar: 'rare', hp: 3000, dmg: 430, hs: 1.9, spd: 0.75, rng: 1.0, r: 0.7, mass: 16, tg: 'g', regen: [140, 2.5], vis: 1.5, tags: ['tank', 'melee', 'tankkiller'], d: 'Leave him alone for a moment and his wounds close again. Fire doesn’t give him that moment.' },
+  golem: { n: 'Magma Golem', cost: 7, type: 'troop', rar: 'epic', hp: 4200, dmg: 275, hs: 2.0, spd: 0.75, rng: 0.9, r: 0.75, mass: 18, tg: 'b', spawn: 'slaglet', deathSpawn: 2, fireproof: true, vis: 1.75, tags: ['tank', 'win'], d: 'Marches on buildings. When it falls apart, two smaller Slagbacks crawl out of the pieces.' },
+  salamander: { n: 'Salamander', cost: 5, type: 'troop', rar: 'epic', hp: 2100, dmg: 310, hs: 1.4, spd: 1.8, rng: 0.9, r: 0.55, mass: 7, tg: 'b', burn: [70, 3], swim: true, fireproof: true, vis: 1.05, tags: ['win', 'fast'], d: 'Swims the river, lava or not, runs for a building and sets it on fire.' },
+  phoenix: { n: 'Phoenix', cost: 5, type: 'troop', rar: 'legendary', hp: 900, dmg: 190, hs: 1.3, spd: 1.5, rng: 1.8, r: 0.55, mass: 6, tg: 'ag', air: true, proj: 'fire', splash: 1.0, burn: [35, 2], spawn: 'egg', deathSpawn: 1, fireproof: true, vis: 1.15, tags: ['air', 'aa', 'splash', 'dps'], d: 'When it dies it leaves an egg. Break it within four seconds, or the Phoenix is back.' },
+  batmother: { n: 'Batmother', cost: 5, type: 'troop', rar: 'legendary', hp: 900, dmg: 210, hs: 1.4, spd: 1.0, rng: 1.6, r: 0.45, mass: 5, tg: 'g', summon: 'bat', summonN: 2, summonEvery: 6, summonFirst: 1, spawn: 'bat', deathSpawn: 3, vis: 1.0, tags: ['melee', 'support', 'spawner'], d: 'Two bats fly out of her cloak every six seconds, and three more when she falls.' },
 };
 // Spawned-only units
 // prettier-ignore
 const UNITS = Object.assign({}, CARDS, {
   skel: { n: 'Skeleton', type: 'troop', rar: 'common', hp: 81, dmg: 81, hs: 1.0, spd: 1.5, rng: 0.45, r: 0.25, mass: 1, tg: 'g', vis: 0.7, art: 'bonehorde' },
   brute: { n: 'Brute', type: 'troop', rar: 'common', hp: 636, dmg: 159, hs: 1.4, spd: 1.0, rng: 0.7, r: 0.45, mass: 5, tg: 'g', vis: 0.98, art: 'brutes', tags: ['melee'] },
+  bat: { n: 'Bat', type: 'troop', rar: 'common', hp: 150, dmg: 80, hs: 1.1, spd: 2.0, rng: 1.2, r: 0.28, mass: 1, tg: 'ag', air: true, vis: 0.72, art: 'bats' },
+  slaglet: { n: 'Slaglet', type: 'troop', rar: 'common', hp: 640, dmg: 110, hs: 1.4, spd: 1.0, rng: 0.7, r: 0.42, mass: 5, tg: 'b', pool: [1.3, 3, 80], fireproof: true, vis: 0.72, art: 'slagback', tags: ['melee'] },
+  egg: { n: 'Phoenix Egg', type: 'building', rar: 'common', hp: 520, r: 0.45, hatch: 'phoenix', hatchT: 4, vis: 1.0, tags: ['building'] },
 });
 const CARD_IDS = Object.keys(CARDS);
 // Units no card makes: the comeback wall and the bosses. Boss fields: slam radius of its blows, wade walks through
@@ -115,7 +133,7 @@ const CARD_IDS = Object.keys(CARDS);
 Object.assign(UNITS, {
   wall: { n: 'Barricade', type: 'building', rar: 'common', hp: 1900, r: 1.0, life: 30, vis: 1.0, tags: ['building'] },
   gravemaw: { n: 'Gravemaw', type: 'troop', rar: 'legendary', cost: 8, hp: 40000, dmg: 500, hs: 2.2, spd: 0.45, rng: 1.2, r: 1.5, mass: 1000, tg: 'ag', slam: 2.2, wade: true, boss: true, vis: 2.5, acts: ['summon', 'rocks', 'roar'], actEvery: 9, minion: 'skel', minions: 5, tags: ['tank'] },
-  cinderhulk: { n: 'Cinderhulk', type: 'troop', rar: 'legendary', cost: 8, hp: 34000, dmg: 380, hs: 2.0, spd: 0.45, rng: 1.2, r: 1.5, mass: 1000, tg: 'ag', slam: 2.6, wade: true, boss: true, vis: 2.5, acts: ['rocks', 'rocks', 'roar'], actEvery: 7, minion: 'brute', minions: 2, tags: ['tank'] },
+  cinderhulk: { n: 'Cinderhulk', type: 'troop', rar: 'legendary', cost: 8, hp: 34000, dmg: 380, hs: 2.0, spd: 0.45, rng: 1.2, r: 1.5, mass: 1000, tg: 'ag', slam: 2.6, wade: true, boss: true, fireproof: true, vis: 2.5, acts: ['rocks', 'rocks', 'roar'], actEvery: 7, minion: 'brute', minions: 2, tags: ['tank'] },
   rimeheart: { n: 'Rimeheart', type: 'troop', rar: 'legendary', cost: 8, hp: 52000, dmg: 520, hs: 2.4, spd: 0.45, rng: 1.2, r: 1.5, mass: 1000, tg: 'ag', slam: 2.2, wade: true, boss: true, vis: 2.5, acts: ['freeze', 'summon', 'rocks'], actEvery: 8, minion: 'skel', minions: 4, tags: ['tank'] },
 });
 
@@ -136,8 +154,10 @@ const WHEN = {
   hexwitch: { night: { dmg: 1.2 }, d: 'Night: 20% more damage, and her skeletons have 30% more health.' },
   sister: { night: { heal: 1.6 }, d: 'Night: heals 60% more.' },
   blight: { night: { dmg: 1.2 }, d: 'Night: 20% more damage.' },
+  batmother: { night: { dmg: 1.2 }, d: 'Night: 20% more damage, and her bats 15% more damage and speed.' },
 };
 WHEN.skel = WHEN.bonehorde;
+WHEN.bat = WHEN.bats;
 
 // ---------- arena effects, one per region (see REGIONS in story.js and updArena in sim.js)
 // prettier-ignore
@@ -195,7 +215,7 @@ const PERK_IDS = Object.keys(PERKS);
 // prettier-ignore
 const BOSSES = {
   gravemaw: { theme: 'boneyard', deck: ['bonehorde', 'bomber', 'goblins', 'spearlings', 'bats', 'knight', 'tomb', 'gargoyle'], d: 'Raises skeletons and drops headstones. Bring something that clears crowds.' },
-  cinderhulk: { theme: 'volcano', deck: ['bomber', 'whelp', 'brutes', 'goblins', 'bats', 'valkyrie', 'knight', 'spearlings'], d: 'Rains fire on whatever stands still. Keep your troops spread out.' },
+  cinderhulk: { theme: 'volcano', deck: ['bomber', 'whelp', 'brutes', 'emberlings', 'bats', 'valkyrie', 'slagback', 'cinderbows'], d: 'Rains fire on whatever stands still. Keep your troops spread out.' },
   rimeheart: { theme: 'ice', deck: ['sprite', 'archers', 'gargoyle', 'knight', 'bats', 'pavisers', 'spearlings', 'rimecaster'], d: 'Freezes your towers, then walks right past them. The toughest of the three.' },
 };
 const BOSS_LEN = 240; // seconds to beat a boss

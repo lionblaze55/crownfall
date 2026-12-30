@@ -110,6 +110,8 @@ const A3 = (() => {
     fists: { ai: 0.15, bi: 0.15, ar: -1.2, br: -1.2, as: 1.8, bs: 1.8 },
     axe: { ai: 0.5, bi: 2.6, ar: 1.5, br: 1.6, as: 1.5, bs: 1.6 },
     hammer: { ai: 0.6, bi: 2.6, ar: 3.2, br: 4.2, as: 1.3, bs: 1.1 },
+    club: { ai: 0.35, bi: 2.95, ar: 3.3, br: 4.4, as: 1.2, bs: 1.0 },
+    scythe: { ai: 0.7, bi: 3.0, ar: 2.9, br: 4.1, as: 1.4, bs: 1.5 },
     lance: { ai: 1.35, bi: 1.5, ar: 1.1, br: 1.45, as: 1.6, bs: 1.55 },
     bow: { ai: 1.45, bi: 1.45, ar: 1.5, br: 1.5, as: 1.5, bs: 1.5 },
     musket: { ai: 1.5, bi: 1.55, ar: 1.5, br: 1.55, as: 1.5, bs: 1.55 },
@@ -305,6 +307,33 @@ const A3 = (() => {
         G3.bill(wpos[0], wpos[1], wpos[2], r * 3.2, '#9a5cff', 0.6, 0, 0, 0, 1, 1);
         break;
       }
+      case 'club':
+        if (!g) P('cyl', DWOOD, 0, -0.12, 0, 0.045, 0.2, 0.045);
+        P('tbox', C('#6e4d30'), 0, -0.62, 0, 0.17, -0.36, 0.17, A, E, OL);
+        if (!g) {
+          for (const y of [-0.55, -0.8]) P('cube', '#8b9097', 0, y, 0, 0.165, 0.03, 0.165);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * TAU,
+              y = i % 2 ? -0.68 : -0.9;
+            pu();
+            T(Math.cos(a) * 0.15, y, Math.sin(a) * 0.15);
+            RY(-a);
+            RZ(-Math.PI / 2);
+            P('pyr', '#e8e0cc', 0, 0.07, 0, 0.035, 0.09, 0.035);
+            po();
+          }
+        }
+        break;
+      case 'scythe':
+        if (!g) P('cube', '#3a2a3a', 0, -0.1, 0, 0.022, 0.62, 0.022);
+        for (let i = 0; i < 4; i++) {
+          pu();
+          T(0, -0.68 + i * i * 0.022, 0.08 + i * 0.13);
+          RX(0.1 + i * 0.17);
+          P('cube', C('#d6cfe6'), 0, 0, 0, 0.014, 0.07 - i * 0.014, 0.08, A, E, OL);
+          po();
+        }
+        break;
       case 'bomb':
         if (st.q > 0 || st.rec > 0.55) {
           P('sph', '#2f3238', 0, -0.08, 0, 0.13, 0.13, 0.13);
@@ -338,7 +367,7 @@ const A3 = (() => {
     // legs: square trousers + chunky boots
     for (const side of [-1, 1]) {
       pu();
-      T(side * 0.115, 0.36, 0);
+      T(side * 0.115 * (o.legW || 1), 0.36, 0);
       RX(mv > 0.1 ? side * sw * 0.75 : 0);
       if (o.skel) {
         M('bone');
@@ -346,10 +375,11 @@ const A3 = (() => {
         P('box', BONE, 0, -0.33, 0.04, 0.06, 0.035, 0.085);
       } else {
         M('cloth');
-        P('tbox', o.pants || '#5a4636', 0, -0.13, 0, 0.075, 0.14, 0.08);
+        const lw = o.legW || 1;
+        P('tbox', o.pants || '#5a4636', 0, -0.13, 0, 0.075 * lw, 0.14, 0.08 * lw);
         M('leather');
-        P('box', o.boot || '#3a2a20', 0, -0.3, 0.035, 0.092, 0.07, 0.13);
-        P('cube', shade(o.boot || '#3a2a20', -0.35), 0, -0.355, 0.035, 0.095, 0.018, 0.135);
+        P('box', o.boot || '#3a2a20', 0, -0.3, 0.035, 0.092 * lw, 0.07, 0.13 * lw);
+        P('cube', shade(o.boot || '#3a2a20', -0.35), 0, -0.355, 0.035, 0.095 * lw, 0.018, 0.135 * lw);
         if (o.bootCuff) P('cube', o.bootCuff, 0, -0.235, 0.02, 0.098, 0.03, 0.098);
       }
       po();
@@ -408,6 +438,11 @@ const A3 = (() => {
           P('box', o.armor, sd * 0.27 * tw, 0.79 * th, 0, 0.11, 0.06, 0.12);
           P('cube', GOLD, sd * 0.27 * tw, 0.735 * th, 0, 0.112, 0.014, 0.122);
         }
+      }
+      if (o.belly) {
+        M('skin');
+        P('ico', o.belly, 0, 0.56, 0.12, 0.3 * tw, 0.22, 0.2);
+        for (const sd of [-1, 1]) P('box', o.skin, sd * 0.27 * tw, 0.8, -0.02, 0.17, 0.12, 0.17);
       }
       if (o.strap) {
         M('leather');
@@ -494,15 +529,39 @@ const A3 = (() => {
       RX(bA);
       T(0.1, -0.14, 0.2);
       RY(0.25);
-      M('wood');
-      P('cube', Tm.main, 0, 0, 0, 0.17, 0.27, 0.022);
-      P('pyr', Tm.main, 0, -0.33, 0, 0.17, -0.07, 0.022);
-      M('metal');
-      P('cube', STEEL, 0, 0.25, 0.004, 0.18, 0.025, 0.026);
-      P('cube', STEEL, 0, 0, 0.006, 0.03, 0.27, 0.024);
-      M('gold');
-      P('ico', GOLD, 0, 0.02, 0.03, 0.055, 0.055, 0.03);
-      po();
+      if (o.shield === 'slab') {
+        M('plain');
+        T(0.12, -0.16, 0.08);
+        RY(-0.2);
+        S(1.35, 1.35, 1.35);
+        P('cube', '#2b2537', 0, 0, 0, 0.17, 0.29, 0.04);
+        P('pyr', '#2b2537', 0, 0.36, 0, 0.17, 0.08, 0.04);
+        P('pyr', '#2b2537', 0, -0.37, 0, 0.17, -0.09, 0.04);
+        P('wedge', '#6a5f85', 0.05, 0.1, 0.042, 0.07, 0.17, 0.012);
+        for (const [x, y, a] of [
+          [-0.05, -0.1, 0.5],
+          [0.04, -0.2, -0.6],
+          [-0.08, 0.16, -0.3],
+        ]) {
+          pu();
+          T(x, y, 0.045);
+          RZ(a);
+          P('cube', '#ff7a2a', 0, 0, 0, 0.012, 0.09, 0.004, undefined, 1, 0);
+          po();
+        }
+        P('cube', Tm.main, 0, 0.02, 0.05, 0.055, 0.055, 0.012);
+        po();
+      } else {
+        M('wood');
+        P('cube', Tm.main, 0, 0, 0, 0.17, 0.27, 0.022);
+        P('pyr', Tm.main, 0, -0.33, 0, 0.17, -0.07, 0.022);
+        M('metal');
+        P('cube', STEEL, 0, 0.25, 0.004, 0.18, 0.025, 0.026);
+        P('cube', STEEL, 0, 0, 0.006, 0.03, 0.27, 0.024);
+        M('gold');
+        P('ico', GOLD, 0, 0.02, 0.03, 0.055, 0.055, 0.03);
+        po();
+      }
     }
     po();
     const drawArm = (a, b, ghost) => {
@@ -867,6 +926,57 @@ const A3 = (() => {
       for (let i = -1; i <= 1; i++) P('pyr', GOLD, i * 0.08, hy + hr * 0.76 + (i ? 0 : 0.03), hr * 0.66, 0.03, 0.07, 0.02);
       M('plain');
       P('cube', '#4fd1c5', 0, hy + hr * 0.73, hr * 0.7, 0.022, 0.022, 0.01, undefined, 0.6);
+    } else if (H === 'troll') {
+      M('hair');
+      // moss for hair, a jutting jaw and two tusks
+      P('box', o.hair, 0, hy + hr * 0.72, -hr * 0.12, hr * 0.98, hr * 0.32, hr * 0.92);
+      P('box', o.hair, 0, hy + hr * 0.05, -hr * 0.72, hr * 0.95, hr * 0.8, hr * 0.3);
+      for (let i = -2; i <= 2; i++)
+        P('pyr', o.hair, i * hr * 0.35, hy + hr * 1.12, -hr * 0.1, hr * 0.2, hr * (0.3 - Math.abs(i) * 0.05), hr * 0.3);
+      M('skin');
+      P('box', o.skin, 0, hy - hr * 0.62, hr * 0.32, hr * 0.8, hr * 0.32, hr * 0.7);
+      P('box', shade(o.skin, -0.12), 0, hy + hr * 0.36, hr * 0.82, hr * 0.8, hr * 0.12, hr * 0.16);
+      P('box', shade(o.skin, 0.1), 0, hy - hr * 0.12, hr * 1.08, hr * 0.26, hr * 0.26, hr * 0.34);
+      M('bone');
+      for (const sd of [-1, 1]) P('pyr', '#f4ecd2', sd * hr * 0.52, hy - hr * 0.16, hr * 0.98, hr * 0.13, hr * 0.36, hr * 0.13);
+    } else if (H === 'flame') {
+      // hair made of fire
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 6) * TAU,
+          c0 = i === 6,
+          fl = (c0 ? 0.17 : 0.1) + Math.abs(Math.sin(st.t * 6 + i * 2 + st.seed)) * 0.05;
+        P(
+          'pyr',
+          c0 ? '#ffd04a' : i % 2 ? '#ff9a30' : '#ff6a20',
+          c0 ? 0 : Math.cos(a) * hr * 0.6,
+          hy + hr * 0.75 + fl * 0.8,
+          c0 ? -hr * 0.1 : Math.sin(a) * hr * 0.6,
+          hr * 0.38,
+          fl,
+          hr * 0.38,
+          undefined,
+          0.9,
+          0,
+        );
+      }
+    } else if (H === 'bathood') {
+      hairCap(o, hr, hy, o.hair, { noBangs: true });
+      M('cloth');
+      shell(o.hood, hr, hy, 1.12, 0.55);
+      for (const sd of [-1, 1]) {
+        pu();
+        T(sd * hr * 0.72, hy + hr * 1.0, -hr * 0.1);
+        RZ(-sd * 0.28);
+        P('pyr', o.hood, 0, hr * 0.55, 0, hr * 0.34, hr * 0.75, hr * 0.2);
+        P('pyr', Tm.main, 0, hr * 0.42, hr * 0.14, hr * 0.18, hr * 0.5, hr * 0.1);
+        po();
+        // the high collar
+        pu();
+        T(sd * hr * 0.95, hy - hr * 0.62, -hr * 0.3);
+        RZ(-sd * 0.5);
+        P('pyr', Tm.main, 0, hr * 0.4, 0, hr * 0.16, hr * 0.8, hr * 0.6);
+        po();
+      }
     } else if (o.hair) {
       hairCap(o, hr, hy, o.hair);
     }
@@ -1219,6 +1329,116 @@ const A3 = (() => {
           eye: '#9a5cff',
           angry: true,
           brow: '#1a1028',
+        };
+      case 'cinderbows':
+        return {
+          quiver: '#ff9a30',
+          team: Tm,
+          skin: '#6b4c48',
+          top: '#3a2c30',
+          skirt: Tm.main,
+          strap: Tm.main,
+          trim: '#ff7a2a',
+          pants: '#2e2428',
+          boot: '#221a1e',
+          helm: 'flame',
+          weapon: 'bow',
+          eye: '#ffd04a',
+          brow: '#2a1a1c',
+          smile: true,
+          scale: 0.92,
+          bootCuff: '#ff7a2a',
+        };
+      case 'magmancer':
+        return {
+          team: Tm,
+          skin: '#7a524a',
+          robe: '#38292e',
+          robeTrim: '#ff7a2a',
+          belt: Tm.main,
+          hair: '#ff8a2a',
+          helm: 'flame',
+          beard: '#ff9a30',
+          weapon: 'staff',
+          staffCol: '#4a3c40',
+          orb: '#ffb040',
+          orbGlow: '#ff5a1a',
+          orbMesh: 'ico',
+          sleeve: Tm.main,
+          eye: '#ffd04a',
+          brow: '#ffb040',
+          angry: true,
+          torsoW: 1.12,
+        };
+      case 'obsidian':
+        return {
+          team: Tm,
+          skin: '#c98f6e',
+          armor: '#3a3347',
+          top: '#2b2537',
+          sleeve: '#3a3347',
+          forearm: '#3a3347',
+          glove: '#221d2c',
+          pants: '#2b2537',
+          boot: '#1c1824',
+          helm: 'knight',
+          plume: '#ff7a2a',
+          brow: '#1c1018',
+          angry: true,
+          weapon: 'sword',
+          blade: '#4a4260',
+          glowBlade: '#ff7a2a',
+          shield: 'slab',
+          tabard: true,
+          noBuckle: true,
+          torsoW: 1.15,
+          armW: 1.15,
+          trim: '#ff7a2a',
+        };
+      case 'troll':
+        return {
+          team: Tm,
+          skin: '#8aa777',
+          hair: '#4d6b38',
+          top: '#7c9969',
+          skirt: '#6a4a2e',
+          trim: Tm.main,
+          strap: Tm.main,
+          belt: '#4a3422',
+          pants: '#728f60',
+          boot: '#5f7a50',
+          helm: 'troll',
+          weapon: 'club',
+          noEars: true,
+          eye: '#ffd84a',
+          angry: true,
+          brow: '#3c5230',
+          noBuckle: true,
+          torsoW: 1.75,
+          armW: 2.1,
+          legW: 1.45,
+          headR: 0.185,
+          headUp: -0.1,
+          belly: '#a3bb8c',
+          cuff: false,
+          clothMat: 'skin',
+        };
+      case 'batmother':
+        return {
+          team: Tm,
+          skin: '#e4dcea',
+          hair: '#f2f0f6',
+          robe: '#33233f',
+          robeTrim: Tm.main,
+          hood: '#2a1c36',
+          cape: Tm.dark,
+          helm: 'bathood',
+          weapon: 'scythe',
+          sleeve: '#33233f',
+          eye: '#d42a4a',
+          brow: '#5a4a68',
+          smile: true,
+          belt: '#7a5ca0',
         };
       case 'boar':
         return {
@@ -1628,6 +1848,7 @@ const A3 = (() => {
     gravemaw: { a: '#ddd5c0', b: '#a89f8c', dk: '#4a4254', glow: '#a4ff6a' },
     cinderhulk: { a: '#4a3c40', b: '#33282c', dk: '#1e1618', glow: '#ff7a2a' },
     rimeheart: { a: '#a8cfe8', b: '#6f9cc0', dk: '#3f6486', glow: '#d6fbff' },
+    golem: { a: '#7d5548', b: '#573a36', dk: '#2e1f20', glow: '#ff9a2e' },
   };
   function golem(id, st) {
     const g = GOLEMS[id],
@@ -1652,6 +1873,32 @@ const A3 = (() => {
     P('ico', g.glow, 0, 0.36, 0.29, beat, beat * 1.2, 0.06, undefined, 1, 0);
     const cp = G3.wp(0, 0.36, 0.34);
     G3.bill(cp[0], cp[1], cp[2], 1.5 + (st.heat || 0) * 0.5, g.glow, 0.4, 0, 0, 0, 1, 1);
+    if (id === 'golem') {
+      // the card: seams of lava, a slab on its back, and a band in your colour
+      P('cube', st.team.main, 0, 0.16, 0, 0.33, 0.045, 0.27);
+      P('box', g.dk, 0, 0.55, -0.2, 0.34, 0.16, 0.16);
+      for (const s of [-1, 1]) {
+        pu();
+        T(s * 0.17, 0.42, 0.29);
+        RZ(s * 0.6);
+        P('cube', g.glow, 0, 0, 0, 0.014, 0.11, 0.02, undefined, 1, 0);
+        po();
+      }
+      for (let i = 0; i < 3; i++)
+        P(
+          'pyr',
+          i === 1 ? '#ffd04a' : g.glow,
+          -0.16 + i * 0.16,
+          0.8,
+          -0.2,
+          0.07,
+          0.13 + Math.abs(Math.sin(st.t * 5 + i * 2)) * 0.08,
+          0.07,
+          undefined,
+          1,
+          0,
+        );
+    }
     for (const s of [-1, 1]) {
       // shoulder, arm and fist
       pu();
@@ -1661,7 +1908,7 @@ const A3 = (() => {
       RZ(s * 0.16);
       P('box', g.b, s * 0.03, -0.2, 0, 0.085, 0.17, 0.1);
       P('lo', g.a, s * 0.04, -0.44, 0.03, 0.16, 0.16, 0.17);
-      if (id === 'cinderhulk') P('cube', g.glow, s * 0.03, -0.24, 0.1, 0.03, 0.1, 0.012, undefined, 1, 0);
+      if (id === 'cinderhulk' || id === 'golem') P('cube', g.glow, s * 0.03, -0.24, 0.1, 0.03, 0.1, 0.012, undefined, 1, 0);
       po();
       if (id === 'rimeheart')
         for (let i = 0; i < 3; i++) {
@@ -1692,7 +1939,7 @@ const A3 = (() => {
         const fl = 0.12 + Math.abs(Math.sin(st.t * 6 + i * 2)) * 0.09;
         P('pyr', i === 1 ? '#ffd04a' : g.glow, -0.08 + i * 0.08, 0.16 + fl * 0.5, 0, 0.05, fl, 0.05, undefined, 1, 0);
       }
-    else
+    else if (id === 'rimeheart')
       for (let i = 0; i < 5; i++)
         P('pyr', '#e6fbff', -0.12 + i * 0.06, 0.2 + (i === 2 ? 0.06 : 0), 0, 0.028, 0.08 + (2 - Math.abs(i - 2)) * 0.04, 0.03);
     po();
@@ -1762,6 +2009,327 @@ const A3 = (() => {
     po();
   }
 
+  // ---------- the lava creatures
+  const ROCK = { a: '#5a4648', b: '#3d2f34', dk: '#241b20', glow: '#ff7a2a', hot: '#ffd04a' };
+  // A glowing crack: at x y z, turned by a.
+  function crack(x, y, z, a, len, rx) {
+    pu();
+    T(x, y, z);
+    if (rx) RX(rx);
+    RZ(a);
+    P('cube', ROCK.glow, 0, 0, 0, 0.014, len, 0.012, undefined, 1, 0);
+    po();
+  }
+  // Little fire imp.
+  function emberling(Tm, st) {
+    const sw = Math.sin(st.w),
+      run = st.mv > 0.1,
+      hop = run ? Math.abs(sw) * 0.09 : Math.sin(st.t * 5 + st.seed) * 0.015,
+      bite = st.q > 0.7 ? eIn((st.q - 0.7) / 0.3) : st.rec < 0.3 ? 1 - st.rec / 0.3 : 0;
+    for (const s of [-1, 1])
+      P('box', ROCK.dk, s * 0.11, 0.06 + (run ? Math.max(0, s * sw) * 0.08 : 0), run ? s * sw * 0.12 : 0.02, 0.07, 0.06, 0.1);
+    pu();
+    T(0, 0.34 + hop, bite * 0.14);
+    RX(bite * 0.35 + (run ? 0.12 : 0));
+    P('ico', '#ff8a2a', 0, 0, 0, 0.26, 0.25, 0.24, undefined, 0.75);
+    P('box', ROCK.b, 0, -0.12, -0.02, 0.21, 0.1, 0.19);
+    P('cube', Tm.main, 0, -0.04, 0, 0.225, 0.035, 0.21);
+    for (const s of [-1, 1]) {
+      pu();
+      T(s * 0.24, -0.02, 0.02);
+      RX(-0.5 - bite * 1.4 + (run ? s * sw * 0.7 : 0));
+      RZ(s * 0.35);
+      P('cube', ROCK.b, 0, -0.1, 0, 0.04, 0.1, 0.04);
+      P('box', ROCK.glow, 0, -0.21, 0.01, 0.055, 0.05, 0.055, undefined, 0.6);
+      po();
+      P('cube', '#2a1410', s * 0.09, 0.07, 0.215, 0.035, 0.055, 0.02, undefined, 0, 0);
+      P('cube', '#fff6c8', s * 0.09 + 0.012, 0.095, 0.235, 0.012, 0.014, 0.006, undefined, 1, 0);
+    }
+    P('cube', '#2a1410', 0, -0.035 - bite * 0.02, 0.225, 0.07, 0.018 + bite * 0.03, 0.02, undefined, 0, 0);
+    for (let i = 0; i < 5; i++) {
+      const c0 = i === 4,
+        a = (i / 4) * TAU + 0.8,
+        fl = (c0 ? 0.16 : 0.09) + Math.abs(Math.sin(st.t * 8 + i * 1.9 + st.seed)) * 0.05;
+      P(
+        'pyr',
+        c0 ? ROCK.hot : i % 2 ? '#ff9a30' : '#ff5a1a',
+        c0 ? 0 : Math.cos(a) * 0.12,
+        0.2 + fl * 0.6,
+        c0 ? -0.02 : Math.sin(a) * 0.12,
+        0.085,
+        fl,
+        0.085,
+        undefined,
+        1,
+        0,
+      );
+    }
+    const p = G3.wp(0, 0.1, 0);
+    G3.bill(p[0], p[1], p[2], 0.7, '#ff7a2a', 0.35, 0, 0, 0, 1, 1);
+    po();
+  }
+  // Tortoise with a volcano for a shell.
+  function slagback(Tm, st) {
+    const run = st.mv > 0.1,
+      g = st.w * 0.9,
+      bite = st.q > 0.7 ? eIn((st.q - 0.7) / 0.3) : st.rec < 0.35 ? 1 - st.rec / 0.35 : 0,
+      back = st.q > 0 && st.q <= 0.7 ? ease(st.q / 0.7) : 0;
+    for (const [x, z, ph] of [
+      [-0.3, 0.26, 0],
+      [0.3, 0.26, Math.PI],
+      [-0.3, -0.28, Math.PI],
+      [0.3, -0.28, 0],
+    ]) {
+      pu();
+      T(x, 0.26, z);
+      RX(run ? Math.sin(g + ph) * 0.45 : 0);
+      P('tbox', '#8a6a5a', 0, -0.13, 0, 0.12, 0.14, 0.13);
+      P('cube', ROCK.dk, 0, -0.235, 0.05, 0.12, 0.03, 0.12);
+      po();
+    }
+    const bob = run ? Math.abs(Math.sin(g)) * 0.03 : Math.sin(st.t * 2) * 0.01;
+    pu();
+    T(0, bob, 0);
+    P('box', '#a07c66', 0, 0.3, 0, 0.36, 0.12, 0.44);
+    P('cube', Tm.main, 0, 0.38, 0, 0.45, 0.045, 0.53);
+    P('tbox', ROCK.a, 0, 0.55, -0.02, 0.44, 0.2, 0.5);
+    P('tbox', ROCK.b, 0, 0.8, -0.04, 0.29, 0.12, 0.32);
+    P('box', ROCK.glow, 0, 0.92, -0.04, 0.17, 0.02, 0.18, undefined, 1, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + 0.78;
+      P('pyr', ROCK.dk, Math.cos(a) * 0.36, 0.72, Math.sin(a) * 0.4 - 0.02, 0.09, 0.14, 0.09);
+    }
+    for (const s of [-1, 1]) {
+      pu();
+      T(s * 0.4, 0.54, 0);
+      RZ(s * 0.24);
+      crack(0, 0, 0.12, 0.3, 0.12);
+      crack(0, 0, -0.16, -0.4, 0.11);
+      P('cube', ROCK.glow, 0, 0.0, -0.02, 0.022, 0.016, 0.14, undefined, 1, 0);
+      po();
+    }
+    crack(-0.13, 0.56, 0.45, 0.5, 0.12, -0.24);
+    crack(0.12, 0.6, 0.44, -0.35, 0.1, -0.24);
+    const fl = 0.1 + Math.abs(Math.sin(st.t * 5 + st.seed)) * 0.07;
+    P('pyr', ROCK.hot, 0, 0.98, -0.04, 0.09, fl, 0.09, undefined, 1, 0);
+    const p = G3.wp(0, 0.95, 0);
+    G3.bill(p[0], p[1], p[2], 0.9, '#ff7a2a', 0.45, 0, 0, 0, 1, 1);
+    // head
+    pu();
+    T(0, 0.4, 0.5 - back * 0.14 + bite * 0.24);
+    RX(-0.1 + bite * 0.25);
+    P('box', '#a07c66', 0, 0, -0.06, 0.12, 0.1, 0.16);
+    P('box', '#b08a72', 0, 0.08, 0.14, 0.17, 0.14, 0.17);
+    P('pyr', ROCK.dk, 0, 0.26, 0.12, 0.05, 0.09, 0.05);
+    P('box', '#8a6a5a', 0, -0.03 - bite * 0.04, 0.17, 0.15, 0.045, 0.16);
+    P('pyr', '#e8dcc0', 0, 0.03, 0.33, 0.05, -0.08, 0.04);
+    for (const s of [-1, 1]) {
+      P('cube', '#ffd84a', s * 0.095, 0.11, 0.315, 0.03, 0.03, 0.012, undefined, 0.6, 0);
+      P('cube', '#241a18', s * 0.09, 0.105, 0.325, 0.012, 0.022, 0.01, undefined, 0, 0);
+      pu();
+      T(s * 0.095, 0.155, 0.31);
+      RZ(s * 0.35);
+      P('cube', '#6a4e42', 0, 0, 0, 0.05, 0.015, 0.03);
+      po();
+    }
+    po();
+    P('pyr', '#8a6a5a', 0, 0.32, -0.56, 0.06, 0.07, 0.12);
+    po();
+  }
+  // Long, low and quick.
+  function salamander(Tm, st) {
+    const run = st.mv > 0.1,
+      g = st.w * 1.4,
+      wag = Math.sin(run ? g : st.t * 2 + st.seed) * (run ? 0.3 : 0.12),
+      bite = st.q > 0.7 ? eIn((st.q - 0.7) / 0.3) : st.rec < 0.35 ? 1 - st.rec / 0.35 : 0;
+    const A = '#d8452a',
+      B = '#a82c22',
+      C = '#ffc05a';
+    for (const [x, z, ph] of [
+      [-1, 0.28, 0],
+      [1, 0.28, Math.PI],
+      [-1, -0.24, Math.PI],
+      [1, -0.24, 0],
+    ]) {
+      const f = run ? Math.sin(g + ph) : 0;
+      pu();
+      T(x * 0.2, 0.22, z);
+      RY(f * 0.5 * x);
+      P('box', B, x * 0.12, 0, 0, 0.13, 0.06, 0.07);
+      P('cube', B, x * 0.23, -0.1, 0.02, 0.05, 0.11, 0.055);
+      P('box', '#2e1f20', x * 0.24, -0.19, 0.06, 0.075, 0.03, 0.1);
+      po();
+    }
+    pu();
+    T(0, 0.27, 0);
+    P('box', A, 0, 0.03, 0.16, 0.2, 0.13, 0.26);
+    P('box', C, 0, -0.06, 0.12, 0.15, 0.07, 0.3);
+    P('box', A, 0, 0.02, -0.24, 0.17, 0.12, 0.2);
+    P('cube', Tm.main, 0, 0.13, 0.0, 0.21, 0.05, 0.16);
+    P('cube', GOLD, 0, 0.09, 0.0, 0.214, 0.014, 0.165);
+    for (const s of [-1, 1]) for (const z of [0.3, -0.28]) P('box', '#2e1f20', s * 0.15, 0.07, z, 0.05, 0.05, 0.06);
+    // tail, each piece bending a little more
+    pu();
+    T(0, 0.02, -0.4);
+    for (let i = 0; i < 4; i++) {
+      RY(wag * 0.7);
+      P('box', i % 2 ? '#2e1f20' : A, 0, 0, -0.1, 0.12 - i * 0.025, 0.09 - i * 0.018, 0.12);
+      T(0, 0.012, -0.19);
+    }
+    P('pyr', ROCK.hot, 0, 0.1, 0, 0.07, 0.15 + Math.abs(Math.sin(st.t * 7)) * 0.06, 0.07, undefined, 1, 0);
+    po();
+    // the burning crest
+    for (let i = 0; i < 5; i++) {
+      const fl = 0.08 + (i === 1 || i === 2 ? 0.035 : 0) + Math.abs(Math.sin(st.t * 7 + i * 1.7)) * 0.04;
+      P('pyr', i % 2 ? ROCK.hot : '#ff8a2a', 0, 0.16 + fl * 0.6, 0.34 - i * 0.16, 0.05, fl, 0.07, undefined, 1, 0);
+    }
+    pu();
+    T(0, 0.08, 0.42 + bite * 0.12);
+    RX(-0.12 - (bite ? 0.2 : 0));
+    RY(-wag * 0.5);
+    P('box', A, 0, 0.05, 0.1, 0.2, 0.1, 0.19);
+    P('box', A, 0, 0.02, 0.29, 0.14, 0.065, 0.1);
+    pu();
+    T(0, -0.03, 0.06);
+    RX(0.06 + bite * 0.5);
+    P('box', C, 0, -0.02, 0.15, 0.16, 0.035, 0.17);
+    po();
+    for (const s of [-1, 1]) {
+      P('box', '#2e1f20', s * 0.14, 0.13, 0.13, 0.065, 0.065, 0.07);
+      P('cube', '#ffe27a', s * 0.15, 0.145, 0.205, 0.04, 0.035, 0.012, undefined, 0.8, 0);
+      P('cube', '#1a0f10', s * 0.15, 0.145, 0.218, 0.012, 0.03, 0.008, undefined, 0, 0);
+      P('cube', '#4a1a18', s * 0.05, 0.05, 0.39, 0.016, 0.014, 0.01, undefined, 0, 0);
+    }
+    po();
+    const p = G3.wp(0, 0.25, 0);
+    G3.bill(p[0], p[1], p[2], 0.8, '#ff7a2a', 0.28, 0, 0, 0, 1, 1);
+    po();
+  }
+  // The burning bird.
+  function phoenix(Tm, st) {
+    const f = Math.sin(st.t * 6.5 + st.seed),
+      dive = st.q > 0.72 ? eIn((st.q - 0.72) / 0.28) * 0.18 : st.rec < 0.3 ? (1 - st.rec / 0.3) * 0.18 : 0;
+    pu();
+    T(0, -f * 0.04, dive);
+    RX(-0.4 + dive * 2);
+    P('ico', '#e8502a', 0, 0, 0, 0.2, 0.2, 0.29);
+    P('ico', '#ffb03a', 0, -0.05, 0.08, 0.15, 0.15, 0.22, undefined, 0.3);
+    P('cube', Tm.main, 0, 0.1, 0.18, 0.13, 0.04, 0.1);
+    for (const s of [-1, 1]) {
+      // each wing in two parts, with feathers going from red to yellow
+      pu();
+      T(s * 0.13, 0.08, 0.02);
+      RZ(s * (0.3 + f * 0.5));
+      RX(-0.55);
+      S(1.25, 1, 1.35);
+      P('wedge', '#c93a22', s * 0.2, 0, 0.02, 0.2, 0.022, 0.19);
+      for (let i = 0; i < 3; i++)
+        P('cube', '#ff8a2a', s * (0.1 + i * 0.12), -0.006, -0.2 - i * 0.012, 0.052, 0.012, 0.13, undefined, 0.5);
+      T(s * 0.38, 0, 0);
+      RZ(s * f * 0.4);
+      P('wedge', '#e8602a', s * 0.17, 0, 0.0, 0.18, 0.018, 0.16);
+      for (let i = 0; i < 4; i++) {
+        pu();
+        T(s * (0.06 + i * 0.1), -0.004, -0.14);
+        RY(-s * i * 0.2);
+        P('cube', i > 1 ? '#ffe27a' : '#ffb03a', 0, 0, -0.11, 0.042, 0.01, 0.16, undefined, 0.8);
+        po();
+      }
+      po();
+    }
+    for (let i = -1; i <= 1; i++) {
+      pu();
+      T(i * 0.05, 0, -0.24);
+      RY(i * 0.32 + Math.sin(st.t * 3 + i) * 0.08);
+      RX(-0.2 + Math.sin(st.t * 3 + 1) * 0.1);
+      P('cube', i ? '#ff8a2a' : '#ffb03a', 0, 0, -0.24, 0.045, 0.012, 0.26, undefined, 0.5);
+      P('ico', '#ffe27a', 0, 0.005, -0.52, 0.065, 0.02, 0.09, undefined, 1);
+      po();
+    }
+    pu();
+    T(0, 0.2, 0.26);
+    P('box', '#e8502a', 0, 0, 0, 0.12, 0.13, 0.13);
+    P('box', '#ffb03a', 0, -0.04, 0.05, 0.1, 0.07, 0.1);
+    pu();
+    T(0, 0, 0.13);
+    RX(Math.PI / 2 + 0.25);
+    P('pyr', '#ffe9b0', 0, 0.08, 0, 0.045, 0.1, 0.05);
+    po();
+    for (const s of [-1, 1]) {
+      P('cube', '#fff6d0', s * 0.085, 0.045, 0.125, 0.028, 0.028, 0.012, undefined, 0.9, 0);
+      P('cube', '#1a0f10', s * 0.08, 0.043, 0.138, 0.012, 0.02, 0.008, undefined, 0, 0);
+    }
+    for (let i = 0; i < 3; i++) {
+      pu();
+      T(0, 0.12, 0.04 - i * 0.07);
+      RX(-0.35 - i * 0.35);
+      P(
+        'pyr',
+        i === 1 ? ROCK.hot : '#ff8a2a',
+        0,
+        0.09,
+        0,
+        0.035,
+        0.13 + Math.abs(Math.sin(st.t * 7 + i * 2)) * 0.04,
+        0.03,
+        undefined,
+        1,
+        0,
+      );
+      po();
+    }
+    po();
+    const p = G3.wp(0, 0, 0);
+    G3.bill(p[0], p[1], p[2], 1.1, '#ff8a2a', 0.4, 0, 0, 0, 1, 1);
+    po();
+  }
+  // Its egg, in a nest of embers. st.heat 0..1 is how close it is to hatching.
+  function egg(Tm, st) {
+    const h = st.heat || 0,
+      sh = Math.sin(st.t * (14 + h * 22)) * 0.09 * h;
+    P('hex', ROCK.dk, 0, 0.05, 0, 0.44, 0.05, 0.44);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU;
+      pu();
+      T(Math.cos(a) * 0.33, 0.13, Math.sin(a) * 0.33);
+      RY(-a + 1.2);
+      RZ(0.35);
+      P('box', i % 2 ? ROCK.b : '#6a4a2a', 0, 0, 0, 0.17, 0.045, 0.06);
+      po();
+    }
+    P('cube', Tm.main, 0, 0.09, 0.42, 0.09, 0.05, 0.03);
+    pu();
+    T(0, 0.14, 0);
+    RZ(sh);
+    P('ico', '#f0713a', 0, 0.3, 0, 0.26, 0.34, 0.26, undefined, 0.25 + h * 0.5);
+    P('ico', '#ffb84a', 0, 0.2, 0, 0.24, 0.2, 0.24, undefined, 0.4 + h * 0.5);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU + 0.3;
+      pu();
+      RY(a);
+      T(0, 0.36 + (i % 2) * 0.1, 0.235 - (i % 2) * 0.03);
+      RZ(i % 2 ? 0.7 : -0.6);
+      P('cube', '#fff0b0', 0, 0, 0, 0.012, 0.03 + h * 0.08, 0.012, undefined, 1, 0);
+      po();
+    }
+    po();
+    const p = G3.wp(0, 0.4, 0);
+    G3.bill(p[0], p[1], p[2], 0.8 + h * 0.6, '#ff8a2a', 0.35 + h * 0.4, 0, 0, 0, 1, 1);
+  }
+  // The Batmother, with two bats that never leave her.
+  function batmother(Tm, st) {
+    humanoid(look('batmother', Tm), st);
+    for (let i = 0; i < 2; i++) {
+      const a = st.t * 1.8 + i * Math.PI + st.seed;
+      pu();
+      T(Math.cos(a) * 0.55, 0.95 + Math.sin(st.t * 2.6 + i * 2) * 0.14, Math.sin(a) * 0.55);
+      RY(-a);
+      S(0.5, 0.5, 0.5);
+      bats(Tm, Object.assign({}, st, { q: 0, rec: 1, seed: i * 2 }));
+      po();
+    }
+  }
+
   // ---------- dispatcher: draws at current matrix (feet at origin, facing +Z)
   function unit(id, st) {
     const Tm = st.team;
@@ -1802,7 +2370,26 @@ const A3 = (() => {
       case 'gravemaw':
       case 'cinderhulk':
       case 'rimeheart':
+      case 'golem':
         golem(id, st);
+        break;
+      case 'emberlings':
+        emberling(Tm, st);
+        break;
+      case 'slagback':
+        slagback(Tm, st);
+        break;
+      case 'salamander':
+        salamander(Tm, st);
+        break;
+      case 'phoenix':
+        phoenix(Tm, st);
+        break;
+      case 'egg':
+        egg(Tm, st);
+        break;
+      case 'batmother':
+        batmother(Tm, st);
         break;
       case 'pump':
         pump(Tm, st);
@@ -2411,6 +2998,16 @@ const A3 = (() => {
           gravemaw: 0.95,
           cinderhulk: 0.95,
           rimeheart: 0.98,
+          emberlings: 0.75,
+          slagback: 0.95,
+          salamander: 0.85,
+          phoenix: 1.0,
+          golem: 0.95,
+          troll: 1.22,
+          cinderbows: 1.02,
+          batmother: 1.12,
+          magmancer: 1.1,
+          obsidian: 1.1,
         }[id] || 1.05;
       const cy = d.air ? 0.55 : id === 'sprite' ? 0.4 : 0.62 * big;
       img = G3.renderOff(
@@ -2435,7 +3032,9 @@ const A3 = (() => {
             id === 'bats' ||
             id === 'spearlings' ||
             id === 'pavisers' ||
-            id === 'brutes'
+            id === 'brutes' ||
+            id === 'emberlings' ||
+            id === 'cinderbows'
           ) {
             draw(-0.45, -0.4, 0.95);
             draw(0.45, -0.4, 0.95);

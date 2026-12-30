@@ -39,10 +39,10 @@ Each card in a chest is drawn with these odds. Tapping a chest in the store show
 
 | Chest | Price | Cards | Common | Uncommon | Rare | Epic | Legendary | At least |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Squire’s Crate** | 150 | 2 | 86% | 12.5% | 1.4% | 0.09% | 0.01% | common |
-| **Knight’s Chest** | 350 | 3 | 76% | 20% | 3.6% | 0.35% | 0.05% | common |
-| **Royal Chest** | 900 | 5 | 62% | 29% | 7.5% | 1.3% | 0.2% | uncommon |
-| **Sunfall Chest** | 2000 | 8 | 46% | 36% | 14% | 3.4% | 0.6% | rare |
+| **Squire’s Crate** | 150 | 1 | 90% | 9.1% | 0.85% | 0.045% | 0.005% | common |
+| **Knight’s Chest** | 325 | 2 | 80% | 17% | 2.8% | 0.18% | 0.02% | common |
+| **Royal Chest** | 850 | 3 | 66% | 27% | 6.2% | 0.7% | 0.1% | uncommon |
+| **Sunfall Chest** | 1800 | 5 | 48% | 36% | 12.8% | 2.8% | 0.4% | rare |
 
 <!-- end -->
 
@@ -64,11 +64,11 @@ Three cards you don't have are for sale every week. New ones come on Monday.
 
 | Tier | Cards | Price | Crowns for destroying one |
 | --- | --- | --- | --- |
-| Common | 11 | 400 | 10 |
-| Uncommon | 10 | 1000 | 25 |
-| Rare | 8 | 2200 | 75 |
-| Epic | 7 | 5000 | 200 |
-| Legendary | 4 | 10000 | 600 |
+| Common | 12 | 400 | 10 |
+| Uncommon | 12 | 1000 | 25 |
+| Rare | 11 | 2200 | 75 |
+| Epic | 9 | 5000 | 200 |
+| Legendary | 6 | 10000 | 600 |
 
 <!-- end -->
 

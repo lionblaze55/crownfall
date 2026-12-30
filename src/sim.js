@@ -36,6 +36,8 @@ const Sim = (() => {
     mbomb: 5,
     rime: 11,
     lumen: 12,
+    ember: 14,
+    lava: 8,
   };
   // Switches the arena to S's lane layout. BR and BRW are shared with the renderer and the AI, so every way
   // into the simulation calls this first.
@@ -78,7 +80,7 @@ const Sim = (() => {
     return !(cur && cur.br && cur.br[i] && cur.br[i].d > 0);
   }
   // Can this unit cross the river anywhere?
-  const wades = u => u.card === 'boar' || !!u.boss;
+  const wades = u => !!u.boss || (!!UNITS[u.card] && !!UNITS[u.card].swim);
   // The bridge nearest to x. When two are equally near, each player keeps to their left.
   // open: skip bridges that are down, unless they all are.
   function nearBridge(x, owner, open) {
@@ -139,6 +141,7 @@ const Sim = (() => {
       ents: [],
       projs: [],
       spells: [],
+      pools: [], // lava on the ground: {owner, x, y, r, t ticks left, T, dmg every half second}
       ruins: [],
       ev: [],
       over: false,
@@ -223,6 +226,8 @@ const Sim = (() => {
           stun: 0,
           slow: 0,
           rage: 0,
+          burn: 0,
+          burnD: 0,
           shield: 0,
           last: -99,
           hitT: -99,
@@ -321,6 +326,8 @@ const Sim = (() => {
       stun: 0,
       slow: 0, // ticks of slowed movement and attacks left
       rage: perk(S, p, 'haste') && d.type !== 'building' ? deployT + 3 * TICK * perk(S, p, 'haste') : 0, // ticks of faster movement and attacks left
+      burn: 0, // ticks of burning left
+      burnD: 0, // damage of it, every half second
       shield: d.shield ? Math.round(d.shield * m.hp) : 0, // soaks damage before health does
       ramp: 0, // ticks spent on the same target, for attacks that grow stronger
       healT: d.healEvery ? Math.round(d.healEvery * TICK) : 0,
@@ -336,6 +343,7 @@ const Sim = (() => {
       minRng: d.minRng || 0,
       smT: d.summon ? Math.round((d.summonFirst || d.summonEvery) * TICK) : 0,
       genT: d.gen ? Math.round(d.gen * TICK) : 0,
+      hatT: d.hatch ? Math.round(d.hatchT * TICK) : 0,
     };
     if (u.k === 'bld') u.spCd = Math.round(TICK * 1.2);
     S.ents.push(u);
@@ -516,6 +524,8 @@ const Sim = (() => {
       if (d > rad + e.r * 0.6) continue;
       hurt(S, e, e.k === 'tower' ? dmg * (o.tmul || 1) : dmg);
       if (o.slow && e.slow < o.slow) e.slow = o.slow;
+      if (o.burn) ignite(e, o.burn, S.players[owner].mul.dmg);
+      if (o.frz) e.burn = e.burnD = 0; // ice puts fires out
       if (e.boss) continue; // bosses shrug off stuns, freezing and shoves
       if (o.stun && e.k !== 'tower') {
         e.stun = Math.max(e.stun, o.stun);
@@ -540,6 +550,38 @@ const Sim = (() => {
       }
     }
   }
+  // ---------- fire. Both kinds hurt every half second, and towers take a third.
+  const fireproof = e => e.k !== 'tower' && !!UNITS[e.card].fireproof;
+  // Sets e on fire. b: a card's burn; mul: the damage multiplier of whoever did it. A new fire only replaces a weaker one.
+  function ignite(e, b, mul) {
+    if (e.hp <= 0 || fireproof(e)) return;
+    const dmg = (b[0] * mul) / 2;
+    e.burn = Math.max(e.burn, Math.round(b[1] * TICK));
+    e.burnD = Math.max(e.burnD, dmg);
+  }
+  function updBurn(S, e) {
+    if (--e.burn % 10 === 0) hurt(S, e, e.k === 'tower' ? e.burnD * 0.33 : e.burnD);
+    if (e.burn <= 0) e.burn = e.burnD = 0;
+  }
+  // Spills lava. p: a card's pool or shotPool.
+  function spill(S, owner, x, y, p) {
+    const T = Math.round(p[1] * TICK);
+    S.pools.push({ owner, x, y, r: p[0], t: T, T, dmg: (p[2] * S.players[owner].mul.dmg) / 2 });
+    S.ev.push({ e: 'pool', x, y, r: p[0], T });
+  }
+  function updPools(S) {
+    for (const q of S.pools) {
+      if (--q.t % 10) continue;
+      for (const e of S.ents) {
+        if (e.owner === q.owner || e.hp <= 0 || e.air || fireproof(e)) continue;
+        const dx = e.x - q.x,
+          dy = e.y - q.y;
+        if (Math.sqrt(dx * dx + dy * dy) < q.r + e.r * 0.4) hurt(S, e, e.k === 'tower' ? q.dmg * 0.33 : q.dmg);
+      }
+    }
+    S.pools = S.pools.filter(q => q.t > 0);
+  }
+
   // Range is measured edge to edge.
   function inRange(u, t) {
     return dist(u, t) - u.r - t.r <= reach(u);
@@ -705,7 +747,7 @@ const Sim = (() => {
   // keep ground units out of the river except on bridges
   function riverFix(u, force) {
     if (u.air || u.k !== 'troop' || u.boss) return;
-    if (u.card === 'boar' && !force) return;
+    if (wades(u) && !force) return;
     if (u.y <= RY0 || u.y >= RY1) return;
     const b = nearBridge(u.x, 0);
     if (!bridgeUp(BR.indexOf(b))) {
@@ -741,6 +783,7 @@ const Sim = (() => {
       d0: Math.max(0.1, dist(u, t)),
       from: u.id,
       slow: u.card && UNITS[u.card].slow ? Math.round(UNITS[u.card].slow * TICK) : 0,
+      card: u.card || '',
     });
     S.ev.push({ e: 'shoot', id: u.id, kind, x: u.x, y: u.y });
   }
@@ -828,7 +871,9 @@ const Sim = (() => {
       S.ev.push({ e: 'melee', id: u.id, tid: t.id, x: t.x, y: t.y, spin: true });
     } else {
       hurt(S, t, dmg);
-      S.ev.push({ e: 'melee', id: u.id, tid: t.id, x: t.x, y: t.y, big: dmg > 500 });
+      const b = UNITS[u.card] && UNITS[u.card].burn;
+      if (b) ignite(t, b, S.players[u.owner].mul.dmg);
+      S.ev.push({ e: 'melee', id: u.id, tid: t.id, x: t.x, y: t.y, big: dmg > 400 });
     }
   }
 
@@ -925,6 +970,17 @@ const Sim = (() => {
       return;
     }
     const d = UNITS[u.card];
+    if (d.hatch) {
+      if (--u.hatT <= 0) {
+        // back with part of its health, and without another egg
+        const s = mkUnit(S, u.owner, d.hatch, u.x, u.y, 6);
+        s.hp = Math.round(s.maxHp * 0.6);
+        s.reborn = true;
+        u.hp = 0;
+        S.ev.push({ e: 'hatch', id: s.id, x: u.x, y: u.y });
+      }
+      return;
+    }
     if (d.gen) {
       if (--u.genT <= 0) {
         u.genT = Math.round(d.gen * TICK);
@@ -1008,6 +1064,11 @@ const Sim = (() => {
       u.healT = Math.round(d.healEvery * TICK);
       if (heal(S, u.owner, u.x, u.y, d.healRad, Math.round(d.healAmt * S.players[u.owner].mul.dmg * tod(S, u.card, 'heal'))))
         S.ev.push({ e: 'healpulse', id: u.id, x: u.x, y: u.y, rad: d.healRad });
+    }
+    const re = UNITS[u.card].regen;
+    if (re && u.hp < u.maxHp && S.tick - u.hitT > re[1] * TICK && S.tick % 10 === 0) {
+      u.hp = Math.min(u.maxHp, u.hp + Math.round(re[0] / 2));
+      S.ev.push({ e: 'regen', id: u.id, x: u.x, y: u.y });
     }
     if (u.boss && bossTick(S, u)) return;
     let t = (u.tgt && idx.get(u.tgt)) || null;
@@ -1146,6 +1207,7 @@ const Sim = (() => {
             e.k === 'troop' &&
             !e.air &&
             !e.boss &&
+            !fireproof(e) &&
             e.y > RY0 - 0.4 &&
             e.y < RY1 + 0.4 &&
             Math.abs(e.x - BR[f.lane]) < BRW + 0.7
@@ -1277,10 +1339,13 @@ const Sim = (() => {
   }
   // A projectile lands: splash or a single hit.
   function impact(S, pr, t) {
-    if (pr.splash) area(S, pr.owner, pr.tx, pr.ty, pr.splash, pr.dmg, { tg: pr.tg, slow: pr.slow });
+    const d = (pr.card && UNITS[pr.card]) || {};
+    if (d.shotPool) spill(S, pr.owner, pr.tx, pr.ty, d.shotPool);
+    if (pr.splash) area(S, pr.owner, pr.tx, pr.ty, pr.splash, pr.dmg, { tg: pr.tg, slow: pr.slow, burn: d.burn });
     else if (t && t.hp > 0) {
       hurt(S, t, pr.dmg);
       if (pr.slow && t.slow < pr.slow) t.slow = pr.slow;
+      if (d.burn) ignite(t, d.burn, S.players[pr.owner].mul.dmg);
     }
     S.ev.push({ e: 'impact', kind: pr.kind, x: pr.tx, y: pr.ty, tid: t ? t.id : 0, air: t ? t.air : false });
   }
@@ -1418,10 +1483,12 @@ const Sim = (() => {
     }
     if (e.boss) S.bossDead = true;
     S.ev.push({ e: 'death', id: e.id, card: e.card, x: e.x, y: e.y, owner: e.owner, air: e.air, k: e.k });
-    if (d && d.deathSpawn) {
+    if (d && d.pool) spill(S, e.owner, e.x, e.y, d.pool);
+    if (d && d.deathSpawn && !e.reborn) {
       const f = FORM[d.deathSpawn] || FORM[4];
       for (let i = 0; i < d.deathSpawn; i++) {
         const s = mkUnit(S, e.owner, d.spawn, e.x + f[i][0] * 0.8, e.y + f[i][1] * 0.8, 4);
+        if (s.k === 'bld' && s.y > RY0 - 0.5 && s.y < RY1 + 0.5) s.y = s.py = s.y <= 16 ? RY0 - 0.5 : RY1 + 0.5; // an egg doesn't float
         clampPos(s);
         riverFix(s, true);
       }
@@ -1482,6 +1549,7 @@ const Sim = (() => {
     }
     if (S.feat.arena) updArena(S);
     if (S.marks.length) updMarks(S);
+    if (S.pools.length) updPools(S);
     if (S.br) updBridges(S);
     for (const e of S.ents) {
       e.px = e.x;
@@ -1497,6 +1565,8 @@ const Sim = (() => {
       if (u.hp <= 0) continue;
       if (u.rage > 0) u.rage--;
       if (u.slow > 0) u.slow--;
+      if (u.burn > 0) updBurn(S, u);
+      if (u.hp <= 0) continue;
       if (u.k === 'tower') updTower(S, u, idx);
       else if (u.k === 'bld') updBuilding(S, u, idx);
       else updTroop(S, u, idx);
@@ -1583,6 +1653,7 @@ const Sim = (() => {
     mix(S.players[1].e);
     mix(S.ents.length);
     mix(S.projs.length);
+    mix(S.pools.length);
     mix(S.fxT);
     if (S.players[2]) mix(S.players[2].e);
     if (S.br) for (const b of S.br) mix(b.w * 1000 + b.c + b.d);

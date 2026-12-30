@@ -8,7 +8,7 @@ opponent before the three minutes are up.
 
 - [Getting started](Getting-started.md): installing and the first battle
 - [How to play](How-to-play.md): the rules, and a few tips
-- [Cards](Cards.md): all 40 of them
+- [Cards](Cards.md): all 50 of them
 - [Store and crowns](Store.md): earning crowns, chests and their odds, and moving your account
 - [Campaign](Campaign.md): stages, rewards and special rules
 - [Game modes](Game-modes.md): draft, Gauntlet and boss fights

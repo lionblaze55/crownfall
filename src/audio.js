@@ -521,6 +521,72 @@ const Sound = (() => {
         mixInto(o, voice(0.12, 420 - i * 22, 360 - i * 20, 'a', { a: 0.005, d: 0.05, form: 1.15, breath: 0.25 }), i * 0.13, 0.9);
       return finish(o, 0.55);
     },
+    sizzle: () =>
+      finish(mixInto(Nz(0.3, 0.003, 0.09, [['hp', 3500, 0.7]]), Nz(0.08, 0.001, 0.025, [['bp', 1100, 1.5]]), 0, 0.9), 0.45),
+    hiss: () => {
+      const o = buf(0.8);
+      mixInto(o, Nz(0.7, 0.08, 0.25, [['bp', 5200, 1, 3000]]), 0, 0.8);
+      mixInto(o, voice(0.4, 170, 120, 'e', { a: 0.05, d: 0.15, breath: 1.2, vib: 0.08, vr: 26 }), 0.1, 0.5);
+      return finish(o, 0.5);
+    },
+    bite_big: () => {
+      const o = buf(0.3);
+      mixInto(o, T('sin', 0.16, 210, 70, 0.001, 0.045), 0, 0.9);
+      mixInto(o, Nz(0.08, 0.001, 0.025, [['bp', 1500, 2]]), 0, 0.9);
+      return finish(o, 0.6);
+    },
+    stonewalk: () => {
+      const o = buf(0.8);
+      for (let i = 0; i < 3; i++) {
+        mixInto(o, T('sin', 0.2, 110, 45, 0.002, 0.06), i * 0.2, 0.8);
+        mixInto(o, Nz(0.14, 0.002, 0.05, [['bp', 420 + i * 90, 1.6]]), i * 0.2, 0.7);
+      }
+      return finish(o, 0.6);
+    },
+    lavaspill: () => {
+      const o = buf(1.1);
+      for (let i = 0; i < 6; i++)
+        mixInto(o, T('sin', 0.12, 150 + ((i * 71) % 130), 330 + ((i * 53) % 160), 0.004, 0.035), i * 0.11, 0.55);
+      mixInto(o, Nz(1.0, 0.01, 0.3, [['bp', 500, 0.7, 2600]]), 0, 0.6);
+      return finish(o, 0.65);
+    },
+    glass: () => {
+      const o = buf(0.8);
+      for (let i = 0; i < 9; i++)
+        mixInto(o, T('sin', 0.18, 1700 + ((i * 617) % 2600), 1650 + ((i * 617) % 2600), 0.001, 0.045), i * 0.035, 0.28);
+      mixInto(o, Nz(0.2, 0.001, 0.05, [['hp', 2600, 0.7]]), 0, 0.8);
+      return finish(o, 0.6);
+    },
+    clubhit: () => {
+      const o = buf(0.6);
+      mixInto(o, T('sin', 0.35, 130, 38, 0.001, 0.1), 0, 1);
+      mixInto(o, Nz(0.12, 0.001, 0.035, [['bp', 520, 1.4]]), 0, 1);
+      return finish(o, 0.85);
+    },
+    screech: () => {
+      const o = buf(0.8);
+      mixInto(o, voice(0.55, 900, 640, 'i', { a: 0.02, d: 0.22, form: 1.4, vib: 0.05, vr: 16, breath: 0.4 }), 0, 0.9);
+      mixInto(o, Nz(0.6, 0.05, 0.2, [['bp', 900, 0.8, 300]]), 0.08, 0.6);
+      return finish(o, 0.5);
+    },
+    v_imp: () => {
+      const o = buf(0.45);
+      for (let i = 0; i < 4; i++)
+        mixInto(o, voice(0.07, 760 - i * 60, 640 - i * 50, 'a', { a: 0.004, d: 0.025, form: 1.5, breath: 0.4 }), i * 0.08, 0.9);
+      return finish(o, 0.42);
+    },
+    v_troll: () => {
+      const o = buf(0.9);
+      mixInto(o, voice(0.7, 74, 58, 'a', { a: 0.05, d: 0.3, breath: 0.7, vib: 0.08, vr: 22 }), 0, 1);
+      return finish(o, 0.75);
+    },
+    v_batmother: () => {
+      const o = buf(1.0);
+      for (let i = 0; i < 3; i++)
+        mixInto(o, voice(0.16, 300 - i * 24, 250 - i * 20, 'a', { a: 0.01, d: 0.07, form: 1.1, breath: 0.35 }), i * 0.17, 0.9);
+      for (let i = 0; i < 4; i++) mixInto(o, Nz(0.07, 0.01, 0.025, [['bp', 700, 1.2]]), 0.35 + i * 0.09, 0.5);
+      return finish(o, 0.5);
+    },
     // little voice barks: deploy cues and death grunts
     v_hup: () => finish(voice(0.22, 190, 150, 'u', { a: 0.01, d: 0.08, breath: 0.2 }), 0.5),
     v_hey_f: () => finish(voice(0.22, 330, 380, 'e', { a: 0.01, d: 0.08, form: 1.15, breath: 0.15 }), 0.45),
@@ -1264,6 +1330,19 @@ const Sound = (() => {
     ramcrew: { dep: 'v_brute', die: 'woodbreak' },
     hexwitch: { dep: 'cackle', die: 'v_oof_f' },
     sprite: { dep: 'tinkle', die: 'tinkle' },
+    emberlings: { dep: 'v_imp', atk: 'sizzle', die: 'v_squeak' },
+    cinderbows: { dep: 'v_hey_f', die: 'v_oof_f' },
+    slagback: { dep: 'stonewalk', atk: 'bite_big', die: 'lavaspill' },
+    slaglet: { atk: 'bite_big', die: 'lavaspill' },
+    magmancer: { dep: 'v_hm', die: 'v_groan' },
+    obsidian: { dep: 'clank', atk: 'heavyslash', die: 'glass' },
+    troll: { dep: 'v_troll', atk: 'clubhit', die: 'v_groan', ready: 'stomp' },
+    golem: { dep: 'stonewalk', atk: 'punch', die: 'crumble', ready: 'stomp' },
+    salamander: { dep: 'hiss', atk: 'sizzle', die: 'squeak_low' },
+    phoenix: { dep: 'screech', die: 'firehit' },
+    egg: { die: 'glass' },
+    batmother: { dep: 'v_batmother', atk: 'slash', die: 'v_oof_f' },
+    bat: { dep: 'flap', atk: 'bite', die: 'squeak' },
     gobling: { dep: 'v_gob', atk: 'stab', die: 'v_squeak' },
   };
   const SHOT = {
@@ -1282,6 +1361,8 @@ const Sound = (() => {
     lumen: 'hexcast',
     mbomb: 'mortar',
     spit: 'hexcast',
+    ember: 'bow',
+    lava: 'fireorb',
   };
   const HIT = {
     arrow: 'thunk',
@@ -1299,6 +1380,8 @@ const Sound = (() => {
     lumen: 'hexhit',
     rime: 'iceburst',
     spit: 'hexhit',
+    ember: 'sizzle',
+    lava: 'firehit',
   };
   const SPELL_CAST = {
     fireball: 'whoosh_fire',
@@ -1392,6 +1475,12 @@ const Sound = (() => {
           play(u && u.card === 'lancer' ? 'horse' : 'charge', 0.6, { x: u ? u.x : 9, flip });
           break;
         }
+        case 'pool':
+          play('sizzle', e.r > 1.2 ? 0.6 : 0.25, { x: X, flip, max: 2 });
+          break;
+        case 'hatch':
+          play('screech', 0.8, { x: X, flip, verb: 0.2 });
+          break;
         case 'spawn':
           play('spawn', 0.35, { x: X, flip, max: 3 });
           break;

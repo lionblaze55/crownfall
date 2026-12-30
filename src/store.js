@@ -17,6 +17,8 @@ const Store = (() => {
     return n + (h > 36 ? ' day' : ' hour') + (n === 1 ? '' : 's');
   }
 
+  const cardCount = C => C.cards + (C.cards === 1 ? ' card' : ' cards');
+
   // ---------- the store screen
   function build() {
     const d = Save.d;
@@ -62,7 +64,7 @@ const Store = (() => {
       el.appendChild(Chests.picture(id, 128));
       el.insertAdjacentHTML(
         'beforeend',
-        `<b>${C.n}</b><span>${C.cards} cards</span><div class="price">${C.price.toLocaleString()} ${crown()}</div>`,
+        `<b>${C.n}</b><span>${cardCount(C)}</span><div class="price">${C.price.toLocaleString()} ${crown()}</div>`,
       );
       el.onclick = click(() => chestInfo(id));
       chests.appendChild(el);
@@ -104,7 +106,7 @@ const Store = (() => {
     }).join('');
     const box = UI.modal(
       `<div id="ciPic"></div><h3 class="ol">${C.n}</h3><div class="hint" style="margin:0 0 10px">${C.d}</div>
-      <div class="lbl" style="margin-bottom:6px">${C.cards} cards, each one with these odds</div>${rows}
+      <div class="lbl" style="margin-bottom:6px">${C.cards === 1 ? 'One card, with these odds' : `${C.cards} cards, each one with these odds`}</div>${rows}
       <div class="hint">${C.least === 'common' ? '' : `The last card is always ${RARE[C.least].n.toLowerCase()} or better. `}Duplicates can be traded or destroyed for crowns.</div>
       <div class="row"><button class="btn small blue" id="stNo">Back</button>${buyBtn(C.price, 'Open')}</div>`,
     );

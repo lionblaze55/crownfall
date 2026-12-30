@@ -174,15 +174,15 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     check(odds.join() === (await p.evaluate(() => CHESTS.iron.odds.map(o => o + '%').join())), 'store: a chest shows its odds');
     await p.click('#stNo');
     check((await p.evaluate(() => Save.d.crowns)) === 5000, 'store: looking costs nothing');
-    // a legendary, and two commons the player has
-    await rig(p, [0.9999, 0, 0, 0, 0.5, 0]);
-    await p.click('[data-chest=iron]');
+    // a legendary, and a common and an uncommon the player has
+    await rig(p, [0.9999, 0, 0, 0, 0, 0]);
+    await p.click('[data-chest=royal]');
     await p.click('#stBuy');
     const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('crownfall.save')));
     const s = await saved();
     check(
-      s.crowns === 5000 - 350 && s.unlocked.length === 9 && Object.values(s.spare).reduce((a, b) => a + b) === 2,
-      `store: a chest costs 350, and its cards are saved before it opens, duplicates too (${s.crowns})`,
+      s.crowns === 5000 - 850 && s.unlocked.length === 9 && Object.values(s.spare).reduce((a, b) => a + b) === 2,
+      `store: a chest costs 850, and its cards are saved before it opens, duplicates too (${s.crowns})`,
     );
     await until(p, () => Unbox.phase === 'wait');
     await p.click('#unbox', { position: { x: 200, y: 500 } });
@@ -201,7 +201,7 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     await p.locator('#ubAll button', { hasText: 'Destroy duplicates' }).click();
     const left = await saved();
     check(
-      left.crowns === s.crowns + 20 && !Object.keys(left.spare).length && left.unlocked.length === 9,
+      left.crowns === s.crowns + 35 && !Object.keys(left.spare).length && left.unlocked.length === 9,
       'store: the duplicates can be destroyed right there',
     );
     await p.locator('#ubAll button', { hasText: 'Open another' }).click();
@@ -286,8 +286,8 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     }
     const d = await p.evaluate(() => Save.d);
     check(
-      d.unlocked.length === 15 && !Object.keys(d.spare).length && !d.chests.length && d.crowns === 0,
-      `new player: seven new cards, no duplicates (${d.unlocked.length} cards)`,
+      d.unlocked.length === 14 && !Object.keys(d.spare).length && !d.chests.length && d.crowns === 0,
+      `new player: six new cards, no duplicates (${d.unlocked.length} cards)`,
     );
     await p.reload();
     await until(p, () => window.UI && document.querySelector('#scr-title.on'));
@@ -353,7 +353,7 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     check((await p.textContent('#end .reward')).includes('Royal Chest'), 'weekly chest: finishing the third challenge wins it');
     await p.locator('#end button', { hasText: 'Open the chest' }).click();
     await p.click('#ubSkip');
-    check((await p.locator('#ubAll .got').count()) === 5, 'weekly chest: and it opens right away');
+    check((await p.locator('#ubAll .got').count()) === 3, 'weekly chest: and it opens right away');
     await p.context().close();
   });
 

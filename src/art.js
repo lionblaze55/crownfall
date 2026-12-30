@@ -922,6 +922,95 @@ const Art = (() => {
           nose: true,
           scale: 0.98,
         };
+      case 'cinderbows':
+        return {
+          team: T,
+          skin: '#6b4c48',
+          hair: '#ff8a2a',
+          top: '#3a2c30',
+          strap: T.main,
+          pants: '#2e2428',
+          boot: '#221a1e',
+          weapon: 'bow',
+          scale: 0.9,
+        };
+      case 'magmancer':
+        return {
+          team: T,
+          skin: '#7a524a',
+          robe: '#38292e',
+          robeTrim: '#ff7a2a',
+          hood: '#ff8a2a',
+          helm: 'pyro',
+          weapon: 'staff',
+          beard: '#ff9a30',
+          hair: '#ff8a2a',
+          sleeve: T.main,
+          scale: 0.98,
+        };
+      case 'obsidian':
+        return {
+          team: T,
+          skin: '#c98f6e',
+          armor: '#3a3347',
+          top: '#2b2537',
+          pants: '#2b2537',
+          boot: '#1c1824',
+          helm: 'knight',
+          weapon: 'sword',
+          blade: '#4a4260',
+          glowBlade: '#ff7a2a',
+          tabard: true,
+          torsoW: 1.1,
+          scale: 1,
+        };
+      case 'troll':
+        return {
+          team: T,
+          skin: '#8aa777',
+          hair: '#4d6b38',
+          top: '#7c9969',
+          strap: T.main,
+          pants: '#6a4a2e',
+          boot: '#5f7a50',
+          helm: 'bald',
+          headband: true,
+          weapon: 'hammer',
+          torsoW: 1.35,
+          armW: 1.6,
+          angry: true,
+          nose: true,
+          scale: 0.95,
+        };
+      case 'golem':
+        return {
+          team: T,
+          skin: '#7d5548',
+          top: '#573a36',
+          strap: T.main,
+          pants: '#2e1f20',
+          boot: '#2e1f20',
+          helm: 'bald',
+          weapon: 'fists',
+          torsoW: 1.35,
+          armW: 1.7,
+          angry: true,
+          scale: 0.95,
+        };
+      case 'batmother':
+        return {
+          team: T,
+          skin: '#e4dcea',
+          robe: '#33233f',
+          robeTrim: T.main,
+          hood: '#2a1c36',
+          helm: 'pyro',
+          weapon: 'sword',
+          blade: '#d6cfe6',
+          hair: '#f2f0f6',
+          sleeve: '#33233f',
+          scale: 0.98,
+        };
       case 'boar':
         return {
           team: T,
@@ -1224,6 +1313,58 @@ const Art = (() => {
         E(c, 0.06, -0.38 + b, 0.025, 0.035, '#1f3a5a', false);
         break;
       }
+      case 'emberlings': {
+        const h = st.mv > 0.1 ? Math.abs(Math.sin(st.w)) * 0.08 : 0,
+          f = Math.abs(Math.sin(st.t * 8 + st.seed)) * 0.08;
+        FR(c, -0.16, -0.12, 0.12, 0.12, 0.03, '#241b20');
+        FR(c, 0.04, -0.12, 0.12, 0.12, 0.03, '#241b20');
+        poly(c, [-0.2, -0.48 - h, -0.12, -0.72 - f - h, 0, -0.55 - h, 0.1, -0.78 - f - h, 0.2, -0.48 - h], '#ffd04a');
+        E(c, 0, -0.32 - h, 0.23, 0.22, '#ff8a2a');
+        FR(c, -0.22, -0.26 - h, 0.44, 0.07, 0.02, T.main);
+        if (!st.back) for (const s of [-1, 1]) E(c, s * 0.08, -0.38 - h, 0.03, 0.05, '#2a1410', false);
+        break;
+      }
+      case 'slagback':
+        for (const x of [-0.34, 0.2]) FR(c, x, -0.2, 0.16, 0.2, 0.04, '#8a6a5a');
+        E(c, 0.42, -0.32, 0.18, 0.15, '#b08a72');
+        Cc(c, 0.48, -0.36, 0.03, '#ffd84a', false);
+        poly(c, [-0.5, -0.2, -0.34, -0.62, -0.14, -0.84, 0.14, -0.84, 0.32, -0.62, 0.46, -0.2], '#5a4648');
+        poly(c, [-0.14, -0.84, 0, -1.0 - Math.abs(Math.sin(st.t * 5)) * 0.08, 0.14, -0.84], '#ffb030', false);
+        Ln(c, -0.2, -0.65, -0.28, -0.35, 0.04, '#ff7a2a');
+        Ln(c, 0.1, -0.7, 0.2, -0.36, 0.04, '#ff7a2a');
+        FR(c, -0.48, -0.26, 0.94, 0.09, 0.03, T.main);
+        break;
+      case 'salamander': {
+        const w = Math.sin(st.mv > 0.1 ? st.w * 1.4 : st.t * 2) * 0.06;
+        poly(c, [-0.3, -0.3, -0.85, -0.2 + w, -0.3, -0.12], '#a82c22');
+        for (const x of [-0.26, 0.18]) Ln(c, x, -0.15, x + w, -0.02, 0.09, '#a82c22');
+        E(c, 0, -0.24, 0.38, 0.15, '#d8452a');
+        E(c, 0.44, -0.3, 0.2, 0.13, '#d8452a');
+        Cc(c, 0.46, -0.38, 0.045, '#ffe27a');
+        FR(c, -0.14, -0.4, 0.26, 0.2, 0.03, T.main);
+        for (let i = 0; i < 4; i++)
+          poly(c, [0.26 - i * 0.17, -0.38, 0.2 - i * 0.17, -0.56, 0.14 - i * 0.17, -0.38], '#ffb030', false);
+        break;
+      }
+      case 'phoenix': {
+        const f = Math.sin(st.t * 6.5 + st.seed) * 0.16;
+        for (const s of [-1, 1]) {
+          poly(c, [0, -0.1, s * 0.4, -0.32 - f, s * 0.72, -0.12 - f, s * 0.4, 0.12, 0, 0.1], '#ff8a2a');
+          poly(c, [s * 0.72, -0.12 - f, s * 0.4, 0.12, s * 0.42, -0.06], '#ffe27a', false);
+        }
+        poly(c, [-0.08, 0.1, 0, 0.5, 0.08, 0.1], '#ffb03a');
+        E(c, 0, 0, 0.16, 0.2, '#e8502a');
+        FR(c, -0.12, -0.16, 0.24, 0.06, 0.02, T.main);
+        Cc(c, 0, -0.26, 0.12, '#e8502a');
+        poly(c, [-0.06, -0.36, 0, -0.54, 0.06, -0.36], '#ffd04a', false);
+        if (!st.back) poly(c, [-0.04, -0.25, 0.04, -0.25, 0, -0.14], '#ffe9b0', false);
+        break;
+      }
+      case 'egg':
+        E(c, 0, -0.04, 0.4, 0.14, '#3d2f34');
+        E(c, Math.sin(st.t * 30) * 0.02 * (st.heat || 0), -0.38, 0.24, 0.32, '#ff9a3a');
+        E(c, 0, -0.3, 0.14, 0.18, '#ffd04a', false);
+        break;
       case 'pump': {
         E(c, 0, 0.02, 0.7, 0.3, '#7a6a56');
         FR(c, -0.38, -1.05, 0.76, 0.95, 0.08, '#ffb43c');

@@ -13,7 +13,7 @@ room code or on the same Wi-Fi.
 
 ## Features
 
-- 40 cards in five tiers: troops, buildings and spells. You start with eight.
+- 50 cards in five tiers: troops, buildings and spells. You start with eight.
 - Battles pay crowns, and crowns buy chests with new cards. There are also daily crowns, weekly challenges and three cards
   for sale each week, and new players start with three free chests. Nothing costs real money.
 - Your account stays on your device, and a code moves it to another one.

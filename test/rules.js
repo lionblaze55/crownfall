@@ -59,7 +59,7 @@ function deploy(card, owner, x, y) {
           }
           const where = `${card} player ${owner} (${x}, ${ly})`;
           if (t >= 700) stuck.push(where);
-          else if (card !== 'boar' && unit.hp > 0 && Math.abs(x - 9) > 1 && unit.x < 9 !== x < 9) wrong.push(where);
+          else if (!CARDS[card].swim && unit.hp > 0 && Math.abs(x - 9) > 1 && unit.x < 9 !== x < 9) wrong.push(where);
         }
   check(!stuck.length, `troops reach the river: ${total - stuck.length} of ${total} ${stuck.slice(0, 5).join(', ')}`);
   check(!wrong.length, `troops use the bridge on their side: ${wrong.length} wrong ${wrong.slice(0, 5).join(', ')}`);
@@ -178,6 +178,160 @@ function deploy(card, owner, x, y) {
     put(S, 0, 'sister', 10.5, 26);
     const pulses = run(S, 70).filter(e => e.e === 'healpulse').length;
     check(giant.hp > 1000 && pulses > 0, 'the Lantern Sister heals troops near her');
+  }
+}
+
+// ---------- the abilities added in 1.12: fire, lava, the troll, the Phoenix and the Batmother
+{
+  const field = o => Sim.create({ seed: 9, decks: [ctx.DEFAULT_DECK, ctx.DEFAULT_DECK], ...o });
+  const put = (S, p, card, x, y) => {
+    const had = new Set(S.ents.map(e => e.id));
+    S.players[p].e = 560;
+    S.players[p].hand[0] = card;
+    Sim.step(S, [{ p, c: card, x, y }]);
+    return S.ents.filter(e => !had.has(e.id));
+  };
+  const run = (S, ticks) => {
+    const events = [];
+    for (let i = 0; i < ticks && !S.over; i++) {
+      S.ev = [];
+      Sim.step(S, []);
+      events.push(...S.ev);
+    }
+    return events;
+  };
+  // Stands a unit somewhere, awake.
+  const move = (u, x, y) => Object.assign(u, { x, y, px: x, py: y, deploy: 0 });
+
+  {
+    const S = field(),
+      [giant] = put(S, 1, 'giant', 9, 12),
+      bows = put(S, 0, 'cinderbows', 9, 20);
+    move(giant, 9, 14.5);
+    bows.forEach((b, i) => move(b, 8.5 + i, 19));
+    let t = 0;
+    while (!(giant.burn > 0) && t++ < 100) run(S, 1);
+    bows.forEach(b => (b.hp = 0));
+    run(S, 12);
+    const hp = giant.hp;
+    run(S, 20);
+    check(giant.burn > 0 && giant.hp < hp, 'a burning troop goes on losing health');
+    put(S, 0, 'freeze', giant.x, giant.y);
+    run(S, 30);
+    check(giant.burn === 0, 'freezing it puts the fire out');
+  }
+  {
+    const S = field(),
+      [golem] = put(S, 1, 'golem', 9, 12),
+      bows = put(S, 0, 'cinderbows', 9, 20);
+    move(golem, 9, 14.5);
+    bows.forEach((b, i) => move(b, 8.5 + i, 19));
+    run(S, 80);
+    check(golem.hp < golem.maxHp && golem.burn === 0, 'lava troops take the arrows but don’t burn');
+  }
+  {
+    const S = field(),
+      [turtle] = put(S, 0, 'slagback', 9, 20),
+      [knight] = put(S, 1, 'knight', 9, 12),
+      [ember] = put(S, 1, 'emberlings', 9, 12),
+      [bat] = put(S, 1, 'bats', 9, 12),
+      [mine] = put(S, 0, 'giant', 9, 24);
+    move(turtle, 9, 20).hp = 1;
+    turtle.hp = 0;
+    const events = run(S, 1);
+    for (const u of [knight, ember, bat, mine]) move(u, 9, 20).frz = 60;
+    const all = [knight, ember, bat, mine].map(u => u.hp);
+    run(S, 15);
+    const hurt = [knight, ember, bat, mine].map((u, i) => u.hp < all[i]);
+    check(events.some(e => e.e === 'pool') && hurt[0], 'a dead Slagback leaves lava that hurts what stands in it');
+    check(!hurt[1] && !hurt[2] && !hurt[3], 'but not lava troops, flyers or its own side');
+    run(S, 100);
+    check(S.pools.length === 0, 'and it cools down again');
+  }
+  {
+    const S = field(),
+      [troll] = put(S, 0, 'troll', 9, 25);
+    run(S, 25);
+    troll.hp = 1000;
+    troll.hitT = S.tick;
+    run(S, 45);
+    const early = troll.hp;
+    run(S, 60);
+    check(early === 1000 && troll.hp > 1200, `the Bridge Troll heals once nobody has hurt him for a while (${troll.hp})`);
+    troll.hp = 1000;
+    troll.burn = 200;
+    troll.burnD = 1;
+    run(S, 100);
+    check(troll.hp < 1000, 'fire keeps him from healing');
+  }
+  {
+    const S = field(),
+      [bird] = put(S, 0, 'phoenix', 9, 26);
+    run(S, 25);
+    bird.hp = 0;
+    run(S, 2);
+    const egg = S.ents.find(e => e.card === 'egg');
+    check(egg && egg.k === 'bld', 'a dead Phoenix leaves an egg');
+    run(S, 85);
+    const back = S.ents.find(e => e.card === 'phoenix');
+    check(back && back.hp < back.maxHp && !S.ents.includes(egg), 'the egg hatches into a weaker one');
+    back.hp = 0;
+    run(S, 90);
+    check(!S.ents.some(e => e.card === 'phoenix' || e.card === 'egg'), 'which leaves no second egg');
+    const R = field(),
+      [bird2] = put(R, 0, 'phoenix', 9, 26);
+    run(R, 25);
+    bird2.hp = 0;
+    run(R, 2);
+    R.ents.find(e => e.card === 'egg').hp = 0;
+    run(R, 90);
+    check(!R.ents.some(e => e.card === 'phoenix'), 'a broken egg stays broken');
+  }
+  {
+    const S = field(),
+      [golem] = put(S, 0, 'golem', 9, 25);
+    run(S, 25);
+    golem.hp = 0;
+    run(S, 2);
+    check(S.ents.filter(e => e.card === 'slaglet').length === 2, 'two Slaglets crawl out of a dead Magma Golem');
+  }
+  {
+    const S = field(),
+      [witch] = put(S, 0, 'batmother', 9, 26);
+    run(S, 60);
+    const first = S.ents.filter(e => e.card === 'bat').length;
+    witch.hp = 0;
+    run(S, 2);
+    const last = S.ents.filter(e => e.card === 'bat');
+    check(
+      first === 2 && last.length === 5 && last.every(b => b.air),
+      'the Batmother sends out two bats, and three more when she falls',
+    );
+  }
+  {
+    const S = field(),
+      [newt] = put(S, 0, 'salamander', 9, 18);
+    let wet = false;
+    for (let i = 0; i < 120 && newt.hp > 0; i++) {
+      run(S, 1);
+      if (newt.y > 15 && newt.y < 17 && Math.abs(newt.x - 9) < 3) wet = true;
+    }
+    check(wet, 'the Salamander swims across between the bridges');
+  }
+  {
+    // a save and load in the middle of all that changes nothing
+    const deck = ['emberlings', 'cinderbows', 'slagback', 'magmancer', 'phoenix', 'batmother', 'golem', 'troll'];
+    const log = [],
+      setup = { seed: 12, feat: ctx.ALL_FEAT, arena: 'lava' };
+    const S = playGame(ctx, [deck, deck], [STAGES[9].ai, STAGES[9].ai], { ...setup, log });
+    let R = Sim.create({ ...setup, decks: [deck, deck] }),
+      loads = 0;
+    for (const commands of log) {
+      if (R.pools.length && R.ents.some(e => e.burn > 0) && R.tick % 7 === 0 && ++loads) R = Sim.restore(Sim.serialize(R));
+      R.ev = [];
+      Sim.step(R, commands);
+    }
+    check(loads > 5 && Sim.hash(S) === Sim.hash(R), `fires, pools and eggs survive a save and load (${loads} times)`);
   }
 }
 

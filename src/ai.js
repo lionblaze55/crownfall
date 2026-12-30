@@ -384,7 +384,7 @@ class AIPlayer {
       }
       if (bTarget && d.type === 'building') s += 4.5;
       if (d.type === 'building' && !bTarget && big < 1300) s -= 1;
-      if (d.tags.includes('win') && h.c !== 'boar') s -= 2.5;
+      if (d.tags.includes('win') && !d.swim) s -= 2.5;
       if (d.tags.includes('tank')) s -= 1.5;
       s += (tCost - d.cost) * 0.6;
       if (d.hp && d.hp * (d.count || 1) < 400 && splashy) s -= 2;
