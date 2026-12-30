@@ -32,8 +32,8 @@ missing things it uses.
 ## The update won't install
 
 Android may be asking whether Crownfall is allowed to install apps. Allow it, then tap **Update** again. If it says the
-app conflicts with another package, your copy was signed with a different key. Uninstall it (this deletes your
-progress) and install from the [download page](https://lionblaze55.github.io/crownfall/download.html).
+app conflicts with another package, your copy was signed with a different key. That's
+the case for every version up to 1.10.0. Uninstall it (this deletes your progress) and install from the [download page](https://lionblaze55.github.io/crownfall/download.html).
 
 ## My progress is gone
 

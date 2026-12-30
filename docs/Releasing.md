@@ -31,6 +31,8 @@ The release text becomes the popup's notes, up to the line that starts with `**I
 Every release has to be signed with the same key, or Android refuses to install it as an update. Keep a backup of the
 keystore somewhere safe, and never commit it.
 
+Releases from 1.11.0 on are signed with a key whose SHA-256 fingerprint starts with `e285b0bb`. Earlier ones had another key.
+
 | Name | What it is |
 |---|---|
 | `CROWNFALL_KEYSTORE` | Path to the keystore, on your computer |

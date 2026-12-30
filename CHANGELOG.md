@@ -2,8 +2,11 @@
 
 ## 1.11.0
 
-**Everyone starts over with this version.** Cards, levels and the campaign go back to the beginning. Your name and
-settings stay.
+**On Android, uninstall Crownfall before you install this version.** It's signed with a new key, so Android won't install it
+as an update, and the Update button in 1.10.0 and earlier won't work. Download the APK from the website or GitHub instead.
+Updates after this one work as usual again.
+
+**Everyone starts over with this version.** Cards, levels and the campaign go back to the beginning.
 
 - **Crowns and a store.** Every battle pays crowns, more for wins, towers and harder opponents. Spend them on four kinds
   of chests, or on one of three cards that change every Monday.

@@ -47,7 +47,7 @@ jobs:
           sha256sum "release/Crownfall-$v.apk" | sed 's#release/##' > "Crownfall-$v.apk.sha256"
           {
             echo
-            echo "**Install:** download \`Crownfall-$v.apk\` on your phone and open it. It installs over earlier versions. \`Crownfall-$v.html\` is the same game for a browser."
+            echo "**Install:** download \`Crownfall-$v.apk\` on your phone and open it. If you have 1.10.0 or earlier, uninstall that first. \`Crownfall-$v.html\` is the same game for a browser."
             echo
             echo "SHA-256: \`$(cut -d' ' -f1 "Crownfall-$v.apk.sha256")\`"
           } >> notes.md

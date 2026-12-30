@@ -7,6 +7,9 @@
 2. Open it. Android asks once whether your browser may install apps; allow it.
 3. Open Crownfall.
 
+If you still have version 1.10.0 or earlier, uninstall it first. Version 1.11.0 has a new signing key, and Android only
+installs updates that have the same one.
+
 It needs Android 7.0 or newer. If the game looks broken on an old phone, update **Android System WebView** (or
 Chrome), which is what draws it.
 
