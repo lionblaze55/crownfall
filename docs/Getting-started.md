@@ -11,7 +11,7 @@ It needs Android 7.0 or newer. If the game looks broken on an old phone, update 
 Chrome), which is what draws it.
 
 You can also [play in the browser](https://lionblaze55.github.io/crownfall/play/). Progress there is saved in that
-browser and isn't shared with the app.
+browser. To move it to the app or another device, see [Your account](Store.md#your-account).
 
 ## Your first battle
 

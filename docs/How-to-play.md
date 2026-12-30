@@ -109,4 +109,8 @@ either one.
 
 ## Levels
 
-Every match gives XP, and every level unlocks two more cards. See [Cards](Cards.md).
+Every match gives XP, win or lose, and 100 XP is a level. A new level gives 20 crowns.
+
+## New cards
+
+Battles pay crowns, and crowns buy chests and cards. See [Store and crowns](Store.md).

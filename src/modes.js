@@ -419,7 +419,7 @@ const Modes = (() => {
       enterBattle();
     });
   }
-  // The same with a friend. m: the host's start message, n: the connection (netCtx in ui.js).
+  // The same with a friend. m: the host's start message, n: the connection (Lobby.net).
   function bossNet(m, n, { netIdle }) {
     const { vsScreen, enterBattle, endScreen } = kit(),
       face = bossFace(m.boss),
@@ -447,7 +447,7 @@ const Modes = (() => {
     });
   }
   function buildBoss() {
-    const { crownSvg } = kit(),
+    const { starSvg } = kit(),
       B = $('bossBody');
     B.innerHTML = `<div class="panel" style="margin-bottom:14px"><div class="hint" style="text-align:left;margin:0;line-height:1.5">Two players hold one castle against a giant. You have four minutes to bring it down. Here you fight beside a bot; to bring a friend, pick <b>Boss fight together</b> under Battle a friend.</div></div>`;
     for (const id of Object.keys(BOSSES)) {
@@ -457,7 +457,7 @@ const Modes = (() => {
       el.appendChild(bossPic(id));
       el.insertAdjacentHTML(
         'beforeend',
-        `<div><h3 class="ol">${UNITS[id].n}</h3><div class="hint">${BOSSES[id].d}</div><div style="display:flex;align-items:center;gap:12px"><button class="btn small" data-boss="${id}">Fight</button><div class="stars" style="display:flex;gap:3px">${[0, 1, 2].map(k => crownSvg(null, k >= best).replace('<svg ', '<svg style="width:22px" ')).join('')}</div></div></div>`,
+        `<div><h3 class="ol">${UNITS[id].n}</h3><div class="hint">${BOSSES[id].d}</div><div style="display:flex;align-items:center;gap:12px"><button class="btn small" data-boss="${id}">Fight</button><div class="stars" style="display:flex;gap:3px">${[0, 1, 2].map(k => starSvg(k >= best).replace('<svg ', '<svg style="width:22px" ')).join('')}</div></div></div>`,
       );
       el.querySelector('button').onclick = () => {
         Sound.play('click');

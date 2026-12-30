@@ -35,6 +35,18 @@ Android may be asking whether Crownfall is allowed to install apps. Allow it, th
 app conflicts with another package, your copy was signed with a different key. Uninstall it (this deletes your
 progress) and install from the [download page](https://lionblaze55.github.io/crownfall/download.html).
 
+## My progress is gone
+
+If the title screen said **Account moved**, someone entered your account code on another device. Get a new code there to
+bring it back.
+
+Progress is only kept on the device, so uninstalling the app or clearing the browser's data deletes it. Version 1.11 also
+started everyone over once.
+
+## "The old device isn't online right now"
+
+Your account has moved, and you can play. The old device is cleared the next time the game is open and online on both.
+
 ## Something else
 
 Open an issue on [GitHub](https://github.com/lionblaze55/crownfall/issues) with your phone, Android version and what

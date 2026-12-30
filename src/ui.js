@@ -1,75 +1,10 @@
 'use strict';
-// Everything outside the battle itself: saves, menus, campaign map, story scenes, deck builder, matchmaking,
-// results, settings and the update popup. The markup and styles are in shell.html; screens are <section>
-// elements with ids scr-*, switched by show().
-const DECK_SLOTS = 5; // deck presets
-const Save = {
-  d: null,
-  def() {
-    const d = this.blank();
-    // d.deck, the deck in use, is always the same array as the chosen preset, so editing one edits the other
-    d.decks = Array.from({ length: DECK_SLOTS }, () => DEFAULT_DECK.slice());
-    d.deck = d.decks[0];
-    return d;
-  },
-  blank() {
-    return {
-      v: 2,
-      xp: 0, // experience from every kind of match
-      paid: 0, // levels whose cards have been handed out
-      custom: null,
-      name: 'Player',
-      unlocked: START_CARDS.slice(),
-      deck: DEFAULT_DECK.slice(),
-      decks: null,
-      deckSel: 0,
-      stars: {},
-      beaten: 0,
-      wins: 0,
-      run: null, // the Gauntlet run under way, see modes.js
-      runBest: 0,
-      bosses: {}, // most crowns per boss beaten
-      set: { sfx: 1, mus: 1, vol: 30, shake: 1, hq: 1 },
-    };
-  },
-  load() {
-    try {
-      const s = JSON.parse(localStorage.getItem('crownfall.save') || 'null');
-      this.d = Object.assign(this.blank(), s || {});
-      this.d.set = Object.assign(this.blank().set, (s && s.set) || {});
-      // Before v2 the default volume was 80. Lower it for players who never moved the slider.
-      if (this.d.v < 2) {
-        if (this.d.set.vol === 80) this.d.set.vol = this.blank().set.vol;
-        this.d.v = 2;
-      }
-      this.d.unlocked = this.d.unlocked.filter(c => CARDS[c]);
-    } catch (e) {
-      this.d = this.blank();
-    }
-    // Every preset is eight different cards that exist. A save from before presets keeps its deck as preset 1.
-    const fix = deck => {
-      const d = (Array.isArray(deck) ? deck : []).filter((c, i, a) => CARDS[c] && a.indexOf(c) === i).slice(0, 8);
-      while (d.length < 8) d.push(this.d.unlocked.concat(START_CARDS).find(u => d.indexOf(u) < 0));
-      return d;
-    };
-    const old = Array.isArray(this.d.decks) ? this.d.decks : [this.d.deck];
-    this.d.decks = Array.from({ length: DECK_SLOTS }, (_, i) => fix(old[i] || DEFAULT_DECK));
-    this.d.deckSel = this.d.deckSel >= 0 && this.d.deckSel < DECK_SLOTS ? Math.floor(this.d.deckSel) : 0;
-    this.d.deck = this.d.decks[this.d.deckSel];
-  },
-  save() {
-    try {
-      localStorage.setItem('crownfall.save', JSON.stringify(this.d));
-    } catch (e) {}
-  },
-};
-
+// Everything outside the battle itself: menus, campaign map, story scenes, deck builder, results and settings. The markup and styles are in shell.html; screens are <section> elements with ids scr-*, switched by show().
+// The store is in store.js, playing with a friend in lobby.js, the save in save.js.
 const UI = (() => {
   const $ = id => document.getElementById(id);
   let cur = 'title',
     inBattle = false,
-    netCtx = null,
-    pendingJob = null,
     selColl = null;
   const myAv = { skin: '#f1c19a', hair: '#6e4321', helm: 'none', beard: false, coat: '#2f80ff', eyes: 'happy' };
   // low-poly faceted crown
@@ -78,7 +13,15 @@ const UI = (() => {
       b = dim ? '#4a3d5c' : '#d99a2b',
       c2 = dim ? '#6a5a80' : '#ffd970',
       d = dim ? '#3a2f4a' : '#b5652a';
-    return `<svg viewBox="0 0 64 54"><polygon points="6,44 3,12 19,27" fill="${a}"/><polygon points="6,44 19,27 32,44" fill="${b}"/><polygon points="19,27 32,4 32,44" fill="${c2}"/><polygon points="32,4 45,27 32,44" fill="${a}"/><polygon points="32,44 45,27 58,44" fill="${b}"/><polygon points="45,27 61,12 58,44" fill="${c2}"/><polygon points="5,41 59,41 57,52 7,52" fill="${d}"/><polygon points="32,24 37,31 32,38 27,31" fill="${dim ? '#2a2238' : gem || '#e8604c'}"/></svg>`;
+    return `<svg class="crn" viewBox="0 0 64 54"><polygon points="6,44 3,12 19,27" fill="${a}"/><polygon points="6,44 19,27 32,44" fill="${b}"/><polygon points="19,27 32,4 32,44" fill="${c2}"/><polygon points="32,4 45,27 32,44" fill="${a}"/><polygon points="32,44 45,27 58,44" fill="${b}"/><polygon points="45,27 61,12 58,44" fill="${c2}"/><polygon points="5,41 59,41 57,52 7,52" fill="${d}"/><polygon points="32,24 37,31 32,38 27,31" fill="${dim ? '#2a2238' : gem || '#e8604c'}"/></svg>`;
+  };
+  // low-poly star, for how well a campaign stage or boss went
+  const starSvg = dim => {
+    const pt = (i, r) => [32 + Math.sin((i / 10) * 6.283) * r, 30 - Math.cos((i / 10) * 6.283) * r].map(v => v.toFixed(1)).join();
+    let out = '<svg viewBox="0 0 64 54">';
+    for (let i = 0; i < 10; i++)
+      out += `<polygon points="32,30 ${pt(i, i % 2 ? 12 : 28)} ${pt(i + 1, i % 2 ? 28 : 12)}" fill="${dim ? ['#5a4a6e', '#4a3d5c'][i % 2] : ['#ffd970', '#e9a83a'][i % 2]}"/>`;
+    return out + '</svg>';
   };
   // Firewatch-style low-poly mountain poster (procedural SVG)
   const POSTERS = [
@@ -175,14 +118,26 @@ const UI = (() => {
     if (id === 'title') {
       refreshTitle();
       Updates.showWaiting();
+      Store.greet();
     }
     if (id === 'campaign') buildCampaign();
     if (id === 'deck') buildDeck();
-    if (id === 'friend') buildFriend();
+    if (id === 'store') Store.build();
+    if (id === 'friend') Lobby.buildFriend();
+    if (id === 'lobby') Lobby.build();
+    if (id === 'trade') Trade.build();
     if (id === 'settings') buildSettings();
     if (id === 'play') buildPlay();
     if (id === 'run') Modes.buildRun();
     if (id === 'boss') Modes.buildBoss();
+  }
+  // Draws the current screen again after something behind it changed. Leaves battles, unboxings and dialogs alone; the
+  // title screen catches up afterwards.
+  function refresh() {
+    if (!inBattle && cur && cur !== 'draft' && !Unbox.phase && !Lobby.joining && !$('vs').classList.contains('on')) {
+      closeModal();
+      show(Save.d.notice ? 'title' : cur); // news is told on the title screen
+    }
   }
   // Short message near the top of the screen.
   function toast(s, ms) {
@@ -204,7 +159,8 @@ const UI = (() => {
   function closeModal() {
     $('modal').classList.remove('on');
   }
-  // A card as an HTML element: art, cost and name.
+  // A card as an HTML element: art, cost and name. opts: cls, px (size of the art), noName, n (shows ×n if there are more
+  // than one).
   function cardEl(id, opts) {
     opts = opts || {};
     const d = CARDS[id],
@@ -214,7 +170,7 @@ const UI = (() => {
     el.style.background = `linear-gradient(${rar.c1},${rar.c2})`;
     el.style.padding = '3px';
     const cv = document.createElement('canvas');
-    const src = Art.portrait(id, 96, 0);
+    const src = Art.portrait(id, opts.px || 96, 0);
     cv.width = src.width;
     cv.height = src.height;
     cv.getContext('2d').drawImage(src, 0, 0);
@@ -224,6 +180,7 @@ const UI = (() => {
     cost.className = 'cost ol';
     cost.textContent = d.cost;
     el.appendChild(cost);
+    if (opts.n > 1) el.insertAdjacentHTML('beforeend', `<div class="many ol">×${opts.n}</div>`);
     if (!opts.noName) {
       const nm = document.createElement('div');
       // long words (Shieldbearer) get smaller letters so they fit the card
@@ -233,14 +190,13 @@ const UI = (() => {
     }
     return el;
   }
-  // Total campaign crowns.
+  // Total campaign stars.
   function stars() {
     return Object.values(Save.d.stars).reduce((a, b) => a + b, 0);
   }
 
-  // ---------- experience and unlocks
-  // Every match gives experience, every level hands out the next cards in UNLOCK_ORDER. Locked cards are only
-  // there to keep the first few matches simple, so levels come quickly.
+  // ---------- experience
+  // Every match gives experience, and every level a few crowns.
   function level() {
     return 1 + Math.floor(Save.d.xp / XP_LEVEL);
   }
@@ -253,28 +209,38 @@ const UI = (() => {
     if (ctx.stage !== undefined) return ctx.stage < 0 ? 0 : win ? (ctx.stage >= Save.d.beaten ? 60 : 30) : played ? 10 : 0;
     return win ? 40 : played ? 15 : 0;
   }
-  // Adds experience and unlocks the cards of every level reached. Returns the new cards.
-  function gainXp(n) {
-    Save.d.xp += n;
-    const got = [];
-    while (Save.d.paid < level() - 1) {
-      Save.d.paid++;
-      for (const c of UNLOCK_ORDER.filter(c => Save.d.unlocked.indexOf(c) < 0).slice(0, LEVEL_CARDS)) {
-        Save.d.unlocked.push(c);
-        got.push(c);
-      }
-    }
-    return got;
+  // What a finished match was worth in crowns, as Eco.battle wants it.
+  function battleFor(r, ctx, win, draw) {
+    const first = ctx.stage >= 0 && win && ctx.stage >= Save.d.beaten,
+      net = r.mode === 'net' && !ctx.boss;
+    return {
+      win,
+      draw,
+      crowns: r.crowns[r.me],
+      lost: r.crowns[1 - r.me],
+      kind: ctx.boss ? 'boss' : ctx.run ? 'run' : ctx.stage >= 0 ? 'stage' : '',
+      times: ctx.boss
+        ? PAY_TIMES.boss
+        : ctx.run
+          ? Math.min(PAY_TIMES.brutal, 1 + (Save.d.run ? Save.d.run.n : 0) * 0.05) // the Gauntlet gets harder as it goes
+          : ctx.stage >= 0
+            ? win && !first
+              ? PAY_TIMES.replay
+              : PAY_TIMES.stage
+            : net
+              ? PAY_TIMES.friend
+              : PAY_TIMES[ctx.cfg.diff],
+      length: Math.min(1, r.S.regT / (180 * TICK)), // a one-minute match pays a third
+      hard: ctx.custom && ['hard', 'brutal'].indexOf(ctx.cfg.diff) >= 0,
+      first: first ? ctx.stage : undefined,
+      played: r.played,
+    };
   }
-  // The level at which a locked card unlocks by itself.
-  function unlockLevel(id) {
-    const i = UNLOCK_ORDER.filter(c => Save.d.unlocked.indexOf(c) < 0).indexOf(id);
-    return i < 0 ? 0 : Save.d.paid + 2 + Math.floor(i / LEVEL_CARDS);
-  }
-  // Updates the name, crown count and version on the title screen.
+  // Updates the name, crowns, level and version on the title screen.
   function refreshTitle() {
     $('pName').textContent = Save.d.name;
-    $('tStars').innerHTML = crownSvg() + ' ' + stars() + ' / ' + STAGES.length * 3;
+    $('tCrowns').innerHTML = crownSvg() + ' ' + Save.d.crowns.toLocaleString();
+    $('bStore').classList.toggle('dot', Save.d.chests.length > 0);
     const xp = Save.d.xp % XP_LEVEL;
     $('tLvl').innerHTML =
       `<b>Level ${level()}</b><span class="xpbar"><i style="width:${xp}%"></i></span><span>${xp} / ${XP_LEVEL} XP</span>`;
@@ -601,7 +567,7 @@ const UI = (() => {
     const sh = document.createElement('div');
     sh.className = 'shards';
     sh.innerHTML =
-      'Sunfall shards ' +
+      `${starSvg()} ${stars()} / ${STAGES.length * 3} <span style="width:14px"></span>Sunfall shards ` +
       SHARDS.map(
         (k, n) =>
           `<svg viewBox="0 0 16 20"><polygon points="8,1 15,8 8,19 1,8" fill="${n < got ? '#f2c14e' : 'rgba(255,244,227,.18)'}"/><polygon points="8,1 15,8 8,8" fill="${n < got ? '#ffe6a0' : 'rgba(255,244,227,.1)'}"/></svg>`,
@@ -650,7 +616,7 @@ const UI = (() => {
       el.className = 'stage' + (locked ? ' locked' : '') + (i === Save.d.beaten ? ' next' : '');
       el.style.animationDelay = 0.04 * (i + 1) + 's';
       const s = Save.d.stars[i] || 0;
-      el.innerHTML = `<div class="num">${i + 1}</div><div class="av"></div><div class="info"><div class="nm">${st.name}</div><div class="ar">${regionOf(st.theme).name} · ${st.title}</div><div class="deckrow"></div></div><div class="stars">${[0, 1, 2].map(k => crownSvg(null, k >= s)).join('')}</div>${locked ? lockSvg : ''}`;
+      el.innerHTML = `<div class="num">${i + 1}</div><div class="av"></div><div class="info"><div class="nm">${st.name}</div><div class="ar">${regionOf(st.theme).name} · ${st.title}</div><div class="deckrow"></div></div><div class="stars">${[0, 1, 2].map(k => starSvg(k >= s)).join('')}</div>${locked ? lockSvg : ''}`;
       el.querySelector('.av').appendChild(Art.avatar(st.av, 128, 1));
       const dr = el.querySelector('.deckrow');
       for (const c of st.deck) {
@@ -675,24 +641,17 @@ const UI = (() => {
   // The dialog for a stage: opponent, rules, reward and the Battle button.
   function stageModal(i) {
     const st = STAGES[i];
-    const rw = st.reward.filter(c => Save.d.unlocked.indexOf(c) < 0);
+    const first = i >= Save.d.beaten;
     const box =
       modal(`<div style="display:flex;justify-content:center"><div id="mAv" style="width:110px;height:110px;border-radius:18px;overflow:hidden;border:4px solid #ffd34d"></div></div>
       <div class="lbl" style="margin:10px 0 0">${ACTS[(st.act || 1) - 1].title} · Chapter ${i + 1}</div>
       <h3 class="ol">${st.name}</h3><div class="hint">${regionOf(st.theme).name} · ${st.title}${i === 0 ? ' · Tutorial' : ''}</div>${rulesHtml(st)}
       <div class="q" style="font-style:italic;color:#ffe0dc;margin:8px 0">“${st.quote}”</div>
-      ${rw.length ? `<div class="hint">Victory reward:</div><div id="mRw" style="display:flex;gap:8px;justify-content:center"></div>` : ''}
+      ${first ? `<div class="prize"><span id="mRw"></span>First win: +${stagePay(i)} ${crownSvg()}${st.chest ? ' and a ' + CHESTS[st.chest].n : ''}</div>` : ''}
       <div class="row"><button class="btn red small" id="mNo">Back</button><button class="btn" id="mGo"><span class="shine"></span>Battle!</button></div>`);
     box.querySelector('#mAv').appendChild(Art.avatar(st.av, 220, 1));
     box.querySelector('#mAv canvas').style.width = '100%';
-    if (rw.length) {
-      const r = box.querySelector('#mRw');
-      for (const c of rw) {
-        const e = cardEl(c);
-        e.style.width = '74px';
-        r.appendChild(e);
-      }
-    }
+    if (first && st.chest) box.querySelector('#mRw').appendChild(Chests.picture(st.chest, 64));
     box.querySelector('#mNo').onclick = () => {
       Sound.play('click');
       closeModal();
@@ -956,7 +915,7 @@ const UI = (() => {
     }
   }
   // Fills a row of switches for the rule twists in cfg.feat.
-  function twistUI(id, cfg) {
+  function twistUI(id, cfg, onChange) {
     const el = $(id);
     el.innerHTML = '';
     cfg.feat = Object.assign({}, ALL_FEAT, cfg.feat || {});
@@ -971,6 +930,7 @@ const UI = (() => {
         Save.save();
         Sound.play('click');
         toast(TWISTS[k].n + (cfg.feat[k] ? ' on. ' + TWISTS[k].d : ' off'), 3600);
+        if (onChange) onChange();
       };
       el.appendChild(b);
     }
@@ -998,22 +958,6 @@ const UI = (() => {
   function customCfg() {
     return (Save.d.custom = Object.assign({}, CUSTOM_DEF, Save.d.custom || {}));
   }
-  // The saved match rules for playing a friend.
-  function netCfg() {
-    return (Save.d.netRules = Object.assign(
-      { rate: 1, start: 5, arena: 'random', len: 180, draft: 0, game: 'versus', boss: 'gravemaw', feat: ALL_FEAT },
-      Save.d.netRules || {},
-    ));
-  }
-  // Changed match rules in a few words, for the VS screen.
-  function rulesText(c) {
-    const p = [];
-    if (c.rate !== 1) p.push('×' + c.rate + ' mana');
-    if (c.start !== 5) p.push(c.start + ' starting mana');
-    if (c.len && c.len !== 180) p.push(c.len / 60 + ' minutes');
-    if (c.feat) for (const k of Object.keys(TWISTS)) if (!c.feat[k]) p.push('no ' + TWISTS[k].n.toLowerCase());
-    return p.join(' · ');
-  }
   // Fills in the Custom screen.
   function buildPlay() {
     const cfg = customCfg();
@@ -1037,50 +981,6 @@ const UI = (() => {
     own();
     twistUI('cTwist', cfg);
   }
-  // Fills in the match rules on the friend screen.
-  function buildRules() {
-    const cfg = netCfg();
-    segUI('fLen', cfg, 'len', LEN_OPTS);
-    segUI('fRate', cfg, 'rate', RATE_OPTS);
-    segUI('fStart', cfg, 'start', START_OPTS);
-    segUI('fArena', cfg, 'arena', arenaOpts());
-    segUI('fDraft', cfg, 'draft', DRAFT_OPTS);
-    twistUI('fTwist', cfg);
-    const kind = () => {
-      $('rowBoss').style.display = cfg.game === 'boss' ? '' : 'none';
-      $('rowVersus').style.display = cfg.game === 'boss' ? 'none' : '';
-    };
-    segUI(
-      'fGame',
-      cfg,
-      'game',
-      [
-        ['versus', 'Against each other'],
-        ['boss', 'Boss fight together'],
-      ],
-      kind,
-    );
-    segUI(
-      'fBoss',
-      cfg,
-      'boss',
-      Object.keys(BOSSES).map(b => [b, UNITS[b].n]),
-    );
-    kind();
-    $('fStd').onclick = () => {
-      Sound.play('click');
-      cfg.rate = 1;
-      cfg.start = 5;
-      cfg.len = 180;
-      cfg.arena = 'random';
-      cfg.draft = 0;
-      cfg.game = 'versus';
-      cfg.feat = Object.assign({}, ALL_FEAT);
-      Save.save();
-      buildRules();
-    };
-  }
-
   // ---------- VS splash
   function vsScreen(oppName, oppAv, quote, then) {
     const v = $('vs');
@@ -1125,21 +1025,20 @@ const UI = (() => {
       opC = r.crowns[1 - r.me];
     let title = win ? 'VICTORY!' : draw ? 'DRAW' : disc ? 'MATCH ENDED' : 'DEFEAT';
     const col = win ? 'var(--sun)' : draw ? 'var(--plum)' : 'var(--coral)';
-    let rewardHtml = '',
-      newCards = [];
+    let rewardHtml = '';
     const xp = xpFor(r, ctx, win, draw),
       lvl0 = level();
+    Eco.turnWeek(Save.d, new Date());
+    // crowns, for any match that gave experience too. A chest can come with them.
+    const had = Save.d.chests.length;
+    const paid = xp ? Eco.battle(Save.d, battleFor(r, ctx, win, draw)) : [];
     if (ctx.stage !== undefined && ctx.stage >= 0 && win) {
       const i = ctx.stage,
         st = STAGES[i];
       Save.d.stars[i] = Math.max(Save.d.stars[i] || 0, myC);
       const firstWin = i >= Save.d.beaten;
       if (i >= Save.d.beaten) Save.d.beaten = i + 1;
-      for (const c of st.reward)
-        if (Save.d.unlocked.indexOf(c) < 0) {
-          Save.d.unlocked.push(c);
-          newCards.push(c);
-        }
+      if (firstWin && st.chest) Save.d.chests.push({ kind: st.chest, from: 'stage' });
       Save.d.wins++;
       if (i === STAGES.length - 1)
         rewardHtml += `<div class="up" style="color:var(--gold);font-size:15px">The sun returns · Campaign complete</div>`;
@@ -1153,12 +1052,18 @@ const UI = (() => {
       Save.d.bosses[ctx.boss] = Math.max(Save.d.bosses[ctx.boss] || 0, myC);
       Save.d.wins++;
     }
-    // experience from every kind of match, and the cards of any level it reaches
-    if (xp) {
-      for (const c of gainXp(xp)) newCards.push(c);
-      const now = Save.d.xp % XP_LEVEL;
-      rewardHtml += `<div class="xpline"><b>+${xp} XP</b>${level() > lvl0 ? '<span class="lvlup">Level ' + level() + '!</span>' : '<span>Level ' + level() + '</span>'}<span class="xpbar"><i style="width:${now}%"></i></span></div>`;
+    Save.d.xp += xp;
+    const ups = level() - lvl0;
+    if (ups) {
+      Save.d.crowns += ups * LEVEL_CROWNS;
+      paid.push({ text: 'Level ' + level(), n: ups * LEVEL_CROWNS });
     }
+    const won = Save.d.chests.slice(had);
+    const total = paid.reduce((a, l) => a + l.n, 0);
+    if (total)
+      rewardHtml += `<div class="earned"><div class="sum">+${total} ${crownSvg()}</div><div class="lines">${paid.map(l => `<span>${l.text} <b>+${l.n}</b></span>`).join('')}</div></div>`;
+    if (xp)
+      rewardHtml += `<div class="xpline"><b>+${xp} XP</b>${ups ? '<span class="lvlup">Level ' + level() + '!</span>' : '<span>Level ' + level() + '</span>'}<span class="xpbar"><i style="width:${Save.d.xp % XP_LEVEL}%"></i></span></div>`;
     Save.save();
     const sub = disc
       ? esc(r.reason || 'Opponent disconnected')
@@ -1184,17 +1089,13 @@ const UI = (() => {
       <div class="crowns">${[0, 1, 2].map(k => `<div class="c ${k < myC ? 'on' : ''}" style="animation-delay:${0.5 + k * 0.35}s">${crownSvg('#2e8c88', k >= myC)}</div>`).join('')}</div>
       ${ctx.boss ? '' : `<div class="vsline">You ${myC} – ${opC} ${esc(r.S.players[1 - r.me].name)}</div>`}
       ${rewardHtml}
-      ${newCards.length ? `<div class="reward"><div class="lbl ol">New card${newCards.length > 1 ? 's' : ''} unlocked!</div><div style="display:flex;gap:10px" id="rwC"></div></div>` : ''}
+${won.length ? `<div class="reward"><div id="rwC"></div>${won.map(c => `<div class="lbl ol">${c.from === 'week' ? 'Weekly chest: ' : 'You won a '}${CHESTS[c.kind].n}!</div>`).join('')}${r.mode === 'net' ? '<div class="hint" style="margin:0">It’s waiting for you in the store.</div>' : ''}</div>` : ''}
       <div class="row" id="endBtns"></div>`;
-    if (newCards.length) {
-      const rc = e.querySelector('#rwC');
-      newCards.forEach((c, k) => {
-        const ce = cardEl(c);
-        ce.style.animationDelay = 1.4 + k * 0.3 + 's';
-        rc.appendChild(ce);
-      });
+    if (won.length) {
+      for (const c of won) e.querySelector('#rwC').appendChild(Chests.picture(c.kind, won.length > 1 ? 84 : 110));
       setTimeout(() => Sound.play('crown'), 1500);
     }
+    if (total) setTimeout(() => Sound.play('coins', 0.6), 900);
     for (let k = 0; k < myC; k++) setTimeout(() => Sound.play('pop'), 500 + k * 350);
     const B = e.querySelector('#endBtns');
     const mk = (txt, cls, fn) => {
@@ -1209,23 +1110,12 @@ const UI = (() => {
       return b;
     };
     if (r.mode === 'net') {
-      const rb = mk('🔁 Rematch', '', b => {
-        if (!netCtx || !netCtx.conn || netCtx.conn._closed) {
-          toast('Your opponent has left.');
-          return;
-        }
-        netCtx.wantRe = true;
-        netCtx.conn.send({ t: 'rematch' });
-        b.disabled = true;
-        b.innerHTML = '<span class="spinner"></span>Waiting…';
-        maybeRematch();
-      });
-      if (disc || !netCtx || (netCtx.conn && netCtx.conn._closed)) rb.disabled = true;
-      mk('Leave', 'blue', () => {
-        endNet();
+      const rb = mk('🔁 Rematch', '', b => Lobby.rematch(b));
+      if (disc || !Lobby.net || Lobby.net.conn._closed) rb.disabled = true;
+      mk('Back to the lobby', 'blue', () => {
         e.classList.remove('on');
         leaveBattle();
-        show('friend');
+        Lobby.back();
       });
     } else {
       if (ctx.stage !== undefined && !win && ctx.stage >= 0)
@@ -1246,7 +1136,7 @@ const UI = (() => {
           leaveBattle();
           startCustom(ctx.skirm ? null : ctx.cfg, ctx.skirm);
         });
-      mk(win ? 'Continue ▸' : 'OK', win ? '' : 'green', () => {
+      mk(won.length ? 'Open the chest' + (won.length > 1 ? 's' : '') : win ? 'Continue ▸' : 'OK', win ? '' : 'green', () => {
         e.classList.remove('on');
         leaveBattle();
         const dest = ctx.run
@@ -1261,9 +1151,11 @@ const UI = (() => {
                 ? 'campaign'
                 : 'title';
         if (ctx.stage !== undefined && ctx.stage >= 0) {
-          show(dest);
-          postStory(ctx.stage, win, () => {});
-        } else show(dest);
+          Store.openLast(won.length, () => {
+            show(dest);
+            postStory(ctx.stage, win, () => {});
+          });
+        } else Store.openLast(won.length, () => show(dest));
       });
     }
     e.classList.add('on');
@@ -1294,7 +1186,7 @@ const UI = (() => {
   // and something that hits air.
   function shuffleDeck() {
     if (Save.d.unlocked.length <= 8) {
-      toast('You only have eight cards so far. Play a match or two to unlock more.', 3000);
+      toast('You only have eight cards so far. Chests in the store have more.', 3000);
       Sound.play('error');
       return;
     }
@@ -1357,20 +1249,12 @@ const UI = (() => {
     for (const id of all) {
       const own = Save.d.unlocked.indexOf(id) >= 0,
         inDeck = Save.d.deck.indexOf(id) >= 0;
-      const el = cardEl(id, { cls: (own ? '' : 'locked') + (inDeck ? ' indeck' : '') + (selColl === id ? ' sel' : '') });
+      const el = cardEl(id, {
+        cls: (own ? '' : 'locked') + (inDeck ? ' indeck' : '') + (selColl === id ? ' sel' : ''),
+        n: Eco.copies(Save.d, id),
+      });
       el.onclick = () => {
-        if (!own) {
-          const st = STAGES.findIndex(s => s.reward.indexOf(id) >= 0);
-          toast(
-            (st >= 0 ? 'Beat ' + STAGES[st].name + ' (stage ' + (st + 1) + ') or reach' : 'Reach') +
-              ' level ' +
-              unlockLevel(id) +
-              ' to unlock. Any match gives XP.',
-            3200,
-          );
-          Sound.play('error');
-          return;
-        }
+        if (!own) return (Sound.play('click'), cardInfo(id));
         if (inDeck) {
           cardInfo(id);
           return;
@@ -1381,9 +1265,71 @@ const UI = (() => {
       };
       C.appendChild(el);
     }
+    buildSpares();
   }
-  // The dialog with a card's description and numbers.
-  function cardInfo(id) {
+  // Under the collection: the spare copies, and destroying them for crowns.
+  function buildSpares() {
+    const d = Save.d,
+      list = CARD_IDS.filter(c => Eco.spares(d, c)).sort((a, b) => TIERS.indexOf(CARDS[b].rar) - TIERS.indexOf(CARDS[a].rar)),
+      worth = list.reduce((a, c) => a + Eco.spares(d, c) * REFUND[CARDS[c].rar], 0);
+    $('sparePanel').style.display = list.length ? '' : 'none';
+    $('spares').innerHTML = '';
+    for (const c of list) {
+      const el = cardEl(c, { n: Eco.spares(d, c) });
+      el.dataset.spare = c;
+      el.onclick = () => {
+        Sound.play('click');
+        spareInfo(c);
+      };
+      $('spares').appendChild(el);
+    }
+    const b = $('bDestroyAll');
+    let sure = false;
+    const label = () =>
+      (b.innerHTML = `${sure ? 'Tap again to destroy them' : 'Destroy all'} · +${worth.toLocaleString()} ${crownSvg()}`);
+    label();
+    b.onclick = () => {
+      Sound.play('click');
+      if (!sure) {
+        sure = true;
+        return label();
+      }
+      destroy(list.map(c => [c, Infinity]));
+    };
+  }
+  // Destroys spares: a list of [card, how many].
+  function destroy(list) {
+    const pay = list.reduce((a, [c, n]) => a + Eco.destroy(Save.d, c, n), 0);
+    Save.save();
+    Sound.play('coins', 0.8);
+    toast('+' + pay.toLocaleString() + ' crowns');
+    buildDeck();
+  }
+  // The dialog for the spare copies of one card.
+  function spareInfo(id) {
+    const n = Eco.spares(Save.d, id),
+      pay = REFUND[CARDS[id].rar];
+    const box = modal(
+      `<div id="spC" style="width:110px;margin:0 auto"></div><h3 class="ol">${CARDS[id].n}</h3><p style="font-size:15px;line-height:1.5">You have ${n} ${n > 1 ? 'spares' : 'spare'}. Trade ${n > 1 ? 'them' : 'it'} with a friend in a room, or destroy ${n > 1 ? 'them' : 'it'} for crowns. The card itself stays yours.</p>
+      <div class="row"><button class="btn small blue" id="spNo">Back</button><button class="btn small red" id="spOne">Destroy one · +${pay} ${crownSvg()}</button>${n > 1 ? `<button class="btn small red" id="spAll">All ${n} · +${pay * n} ${crownSvg()}</button>` : ''}</div>`,
+    );
+    box.querySelector('#spC').appendChild(cardEl(id));
+    box.querySelector('#spNo').onclick = () => {
+      Sound.play('click');
+      closeModal();
+    };
+    box.querySelector('#spOne').onclick = () => {
+      closeModal();
+      destroy([[id, 1]]);
+    };
+    if (n > 1)
+      box.querySelector('#spAll').onclick = () => {
+        closeModal();
+        destroy([[id, n]]);
+      };
+  }
+  // The dialog with a card's description and numbers. buy: a button to add, for the store.
+  function cardInfo(id, buy) {
     const d = CARDS[id];
     const st = [];
     if (d.hp) st.push(['Hitpoints', d.hp]);
@@ -1400,315 +1346,13 @@ const UI = (() => {
     if (d.air) st.push(['Flying', 'Yes']);
     if (d.splash) st.push(['Splash', 'Yes']);
     const box = modal(
-      `<div id="ciC" style="width:110px;margin:0 auto"></div><h3 class="ol">${d.n}</h3><div class="hint" style="color:${RARE[d.rar].c1}">${RARE[d.rar].n} ${d.type}</div><div style="font-size:15px;margin:6px 0">${d.d}</div>${WHEN[id] ? `<div class="hint" style="color:var(--gold)">${WHEN[id].d}</div>` : ''}<div class="stats">${st.map(s => `<div>${s[0]}<b>${s[1]}</b></div>`).join('')}</div><div class="row"><button class="btn small" id="ciOk">OK</button></div>`,
+      `<div id="ciC" style="width:110px;margin:0 auto"></div><h3 class="ol">${d.n}</h3><div class="hint" style="color:${RARE[d.rar].c1}">${RARE[d.rar].n} ${d.type}</div><div style="font-size:15px;margin:6px 0">${d.d}</div>${WHEN[id] ? `<div class="hint" style="color:var(--gold)">${WHEN[id].d}</div>` : ''}<div class="stats">${st.map(s => `<div>${s[0]}<b>${s[1]}</b></div>`).join('')}</div>${Save.d.unlocked.indexOf(id) < 0 && !buy ? '<div class="hint">You don’t have this one yet. It can be in any chest, or in the store as a card of the week.</div>' : ''}<div class="row"><button class="btn small${buy ? ' blue' : ''}" id="ciOk">${buy ? 'Back' : 'OK'}</button>${buy || ''}</div>`,
     );
     box.querySelector('#ciC').appendChild(cardEl(id));
     box.querySelector('#ciOk').onclick = () => {
       Sound.play('click');
       closeModal();
     };
-  }
-
-  // ---------- friends
-  function buildFriend() {
-    buildRules();
-    $('lanOk').style.display = Net.lanAvailable() ? '' : 'none';
-    $('lanNo').style.display = Net.lanAvailable() ? 'none' : '';
-  }
-  // "Connecting..." dialog with a Cancel button. Returns a function that updates its text.
-  function waitModal(title, codeHtml, status) {
-    const box = modal(
-      `<h3 class="ol">${title}</h3>${codeHtml || ''}<div class="status" id="wSt"><span class="spinner"></span>${esc(status || 'Connecting…')}</div><div class="row"><button class="btn red small" id="wCancel">Cancel</button></div>`,
-    );
-    box.querySelector('#wCancel').onclick = () => {
-      Sound.play('click');
-      if (pendingJob) pendingJob.cancel();
-      pendingJob = null;
-      closeModal();
-    };
-    return s => {
-      const el = $('wSt');
-      if (el) el.innerHTML = '<span class="spinner"></span>' + esc(s);
-    };
-  }
-  // "Couldn't connect" dialog.
-  function failModal(msg) {
-    const box = modal(
-      `<h3 class="ol">Couldn't connect</h3><div style="font-size:15px;margin:8px 0">${esc(msg)}</div><div class="row"><button class="btn small" id="fOk">OK</button></div>`,
-    );
-    box.querySelector('#fOk').onclick = () => {
-      Sound.play('click');
-      closeModal();
-    };
-  }
-  // Runs a connection attempt from net.js with its dialogs, then starts the match.
-  function runJob(job, title, codeHtml, status) {
-    pendingJob = job;
-    const st = waitModal(title, codeHtml, status);
-    job.status = st;
-    job.promise
-      .then(conn => {
-        if (pendingJob !== job) {
-          try {
-            conn.close();
-          } catch (e) {}
-          return;
-        }
-        pendingJob = null;
-        st('Connected! Setting up the match…');
-        handshake(conn, job.isHost);
-      })
-      .catch(err => {
-        if (pendingJob !== job) return;
-        pendingJob = null;
-        failModal(err.message || String(err));
-      });
-  }
-  // Web address that opens the game in a browser and joins this room.
-  function inviteUrl(code) {
-    const web = /^https?:$/.test(location.protocol)
-      ? location.origin + location.pathname
-      : 'https://lionblaze55.github.io/crownfall/play/';
-    return web + '?join=' + code;
-  }
-  // Offers the invite link through the phone's share sheet, or copies it where there isn't one.
-  async function shareInvite(code) {
-    const url = inviteUrl(code),
-      text = 'Play Crownfall with me: ' + url;
-    if (window.AndroidShare) return window.AndroidShare.share(text);
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      try {
-        return await navigator.share({ title: 'Crownfall', text: 'Play Crownfall with me', url });
-      } catch (e) {
-        if (e.name === 'AbortError') return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast('Link copied');
-    } catch (e) {
-      // no clipboard access: select the link so it can be copied by hand
-      getSelection().selectAllChildren($('invite'));
-    }
-  }
-  // Create Room button.
-  function hostOnline() {
-    let st = null;
-    const job = Net.hostOnline(s => st && st(s));
-    job.isHost = true;
-    const invite = `<button class="btn blue small" id="bInvite">Send invite link</button><div class="hint" id="invite">${esc(inviteUrl(job.code))}</div>`;
-    runJob(job, 'Your room', `<div class="hint">Room code</div><div class="code ol">${job.code}</div>${invite}`, 'Opening room…');
-    $('bInvite').onclick = () => {
-      Sound.play('click');
-      shareInvite(job.code);
-    };
-    st = job.status;
-  }
-  // Join Room button.
-  function joinOnline() {
-    const code = Net.cleanCode($('joinCode').value);
-    if (code.length < 4) {
-      toast("Enter your friend's room code");
-      return;
-    }
-    let st = null;
-    const job = Net.joinOnline(code, s => st && st(s));
-    job.isHost = false;
-    runJob(job, 'Joining ' + code, '', 'Contacting matchmaking…');
-    st = job.status;
-  }
-  // Host LAN Game button.
-  function hostLan() {
-    let st = null;
-    const job = Net.hostLan(s => st && st(s));
-    job.isHost = true;
-    const ipLine = job.ips.length
-      ? `<div class="hint">LAN code</div><div class="code ol">${job.code}</div><div class="hint">IP: ${job.ips.slice(0, 3).join(' · ')}</div>`
-      : '<div class="hint">Could not detect your Wi-Fi address. Are you connected?</div>';
-    runJob(job, 'LAN game', ipLine, 'Waiting for a player…');
-    st = job.status;
-  }
-  // Join LAN Game button.
-  function joinLan() {
-    const v = $('lanCode').value.trim();
-    if (!v) {
-      toast('Enter the LAN code from the host');
-      return;
-    }
-    let st = null;
-    const job = Net.joinLan(v, s => st && st(s));
-    job.isHost = false;
-    runJob(job, 'Joining LAN game', '', 'Connecting…');
-    st = job.status;
-  }
-
-  // handshake + rematch
-  function handshake(conn, isHost) {
-    netCtx = { conn, isHost, peer: null, pings: [], wantRe: false, theirRe: false };
-    conn.onclose = r => {
-      if (netCtx && netCtx.conn === conn) {
-        if (!Battle.active()) {
-          if (Modes.drafting()) {
-            Modes.stopDraft();
-            show('friend');
-          }
-          closeModal();
-          toast(r || 'Disconnected');
-        }
-      }
-    };
-    conn.setHandler(m => netIdle(m));
-    conn.send({ t: 'hi', v: VERSION, name: Save.d.name, deck: Save.d.deck });
-  }
-  // Messages between matches: greeting, ping, start, rematch.
-  function netIdle(m) {
-    const n = netCtx;
-    if (!n) return;
-    if (m.t === 'hi') {
-      n.peer = { name: String(m.name || 'Friend').slice(0, 16), deck: (m.deck || []).filter(c => CARDS[c]).slice(0, 8) };
-      while (n.peer.deck.length < 8) n.peer.deck.push(DEFAULT_DECK.find(c => n.peer.deck.indexOf(c) < 0));
-      if (m.v !== VERSION) toast('Version mismatch (' + m.v + ' vs ' + VERSION + ') — results may differ');
-      if (n.isHost) pingThenStart();
-    } else if (m.t === 'ping') n.conn.send({ t: 'pong', ts: m.ts });
-    else if (m.t === 'pong') {
-      n.pings.push(performance.now() - m.ts);
-      if (n.pings.length < 4) n.conn.send({ t: 'ping', ts: performance.now() });
-      else sendStart();
-    } else if (m.t === 'start') {
-      // from here messages wait for the battle, except that a draft still needs the picks (it lets go after the last)
-      if (!m.draft) n.conn.onmsg = null;
-      beginNet(m);
-    } else if (m.t === 'pick') {
-      Modes.theirPick(m);
-    } else if (m.t === 'rematch') {
-      n.theirRe = true;
-      toast(n.peer ? n.peer.name + ' wants a rematch!' : 'Rematch requested');
-      maybeRematch();
-    } else if (m.t === 'bye') {
-      toast('Opponent left');
-    }
-  }
-  // Host: measures the connection, then starts.
-  function pingThenStart() {
-    const n = netCtx;
-    n.pings = [];
-    n.conn.send({ t: 'ping', ts: performance.now() });
-    n._st = setTimeout(() => sendStart(), 2500);
-  }
-  // Host: picks the seed, arena and input delay (from the ping) and sends them to the guest.
-  function sendStart() {
-    const n = netCtx;
-    if (!n || n.started) return;
-    n.started = true;
-    clearTimeout(n._st);
-    const rtt = n.pings.length ? n.pings.slice().sort((a, b) => a - b)[Math.floor(n.pings.length / 2)] : 150;
-    const delay = Math.max(3, Math.min(10, Math.ceil(rtt / 2 / (1000 / TICK)) + 2));
-    const themes = Object.keys(THEMES),
-      cfg = netCfg();
-    const m = {
-      t: 'start',
-      seed: Math.floor(Math.random() * 1e9),
-      decks: [Save.d.deck.slice(), n.peer.deck],
-      names: [Save.d.name, n.peer.name],
-      delay,
-      theme: THEMES[cfg.arena] ? cfg.arena : themes[Math.floor(Math.random() * themes.length)],
-      erate: cfg.rate,
-      startE: cfg.start,
-      len: cfg.len,
-      feat: cfg.feat,
-      draft: cfg.draft && cfg.game !== 'boss' ? 1 : 0,
-    };
-    if (cfg.game === 'boss' && BOSSES[cfg.boss]) {
-      // both on the same side, with the boss between them in the lists
-      m.boss = cfg.boss;
-      m.theme = BOSSES[cfg.boss].theme;
-      m.decks = [m.decks[0], BOSSES[cfg.boss].deck, m.decks[1]];
-      m.names = [m.names[0], UNITS[cfg.boss].n, m.names[1]];
-    }
-    n.conn.send(m);
-    if (!m.draft) n.conn.onmsg = null;
-    beginNet(m);
-  }
-  // Starts again once both players want to.
-  function maybeRematch() {
-    const n = netCtx;
-    if (!n || !n.wantRe || !n.theirRe) return;
-    n.wantRe = n.theirRe = false;
-    n.started = false;
-    $('end').classList.remove('on');
-    Battle.stop();
-    n.conn.setHandler(netIdle);
-    if (n.isHost) pingThenStart();
-  }
-  // Starts the match with the settings the host sent.
-  function beginNet(m) {
-    const n = netCtx;
-    closeModal();
-    if (m.boss && BOSSES[m.boss]) return Modes.bossNet(m, n, { netIdle });
-    if (m.draft) {
-      m.draft = 0;
-      return Modes.draft({
-        seed: m.seed,
-        me: n.isHost ? 0 : 1,
-        foe: m.names[n.isHost ? 1 : 0],
-        conn: n.conn,
-        done: decks => {
-          m.decks = decks;
-          if (netCtx === n) beginNet(m);
-        },
-        quit: () => {
-          endNet();
-          show('friend');
-        },
-      });
-    }
-    const me = n.isHost ? 0 : 1;
-    const oppAv = Art.avatar(
-      { skin: '#f0c49c', hair: '#3a2a1a', helm: 'none', beard: false, coat: '#c0392b', eyes: 'focused' },
-      96,
-      1,
-    );
-    const erate = +m.erate > 0 ? +m.erate : 1,
-      startE = m.startE >= 0 ? +m.startE : 5,
-      len = MATCH_LENGTHS.indexOf(+m.len) >= 0 ? +m.len : 180,
-      feat = Object.assign({}, m.feat || {}),
-      rt = rulesText({ rate: erate, start: startE, len, feat });
-    vsScreen(
-      m.names[1 - me],
-      oppAv,
-      (n.conn.kind === 'lan' ? 'LAN battle!' : 'Online battle!') + (rt ? ' Custom rules: ' + rt + '.' : ''),
-      () => {
-        Battle.start({
-          mode: 'net',
-          me,
-          conn: n.conn,
-          delay: m.delay,
-          seed: m.seed,
-          decks: m.decks,
-          names: m.names,
-          theme: m.theme,
-          erate,
-          startE,
-          len,
-          feat,
-          oppAvatar: oppAv,
-          oppSub: (n.conn.kind === 'lan' ? 'LAN' : 'Room') + (rt ? ' · ' + rt : ''),
-          onEnd: r => endScreen(r, {}),
-          onNetIdle: netIdle,
-        });
-        enterBattle();
-      },
-    );
-  }
-  // Leaves the room.
-  function endNet() {
-    if (netCtx && netCtx.conn) {
-      try {
-        netCtx.conn.send({ t: 'bye' });
-        netCtx.conn.close();
-      } catch (e) {}
-    }
-    netCtx = null;
   }
 
   // ---------- settings
@@ -1747,42 +1391,48 @@ const UI = (() => {
       applySettings();
     };
     $('bName').onclick = nameModal;
+    $('acTag').textContent = Account.tag(Save.d.acct.id);
+    $('bExport').onclick = () => {
+      Sound.play('click');
+      Store.exportDialog();
+    };
+    $('bImport').onclick = () => {
+      Sound.play('click');
+      Store.importDialog();
+    };
     $('bCheats').onclick = () => {
       Sound.play('click');
       cheatsModal();
     };
     $('bReset').onclick = () => {
       const box = modal(
-        `<h3 class="ol">Reset progress?</h3><div style="margin:8px 0">This clears campaign crowns, XP and unlocked cards.</div><div class="row"><button class="btn blue small" id="rNo">Cancel</button><button class="btn red small" id="rYes">Reset</button></div>`,
+        `<h3 class="ol">Reset progress?</h3><div style="margin:8px 0">This clears your cards, crowns, chests, levels and campaign. It can’t be undone.</div><div class="row"><button class="btn blue small" id="rNo">Cancel</button><button class="btn red small" id="rYes">Reset</button></div>`,
       );
       box.querySelector('#rNo').onclick = closeModal;
       box.querySelector('#rYes').onclick = () => {
-        const name = Save.d.name,
-          set = Save.d.set;
-        Save.d = Save.def();
-        Save.d.name = name;
-        Save.d.set = set;
-        Save.save();
+        startOver();
         closeModal();
         toast('Progress reset');
       };
     };
   }
+  // Everything back to the beginning, with a new account.
+  function startOver() {
+    Save.startOver();
+    Seat.start(); // lets go of the old account
+    if (cur === 'settings') buildSettings();
+  }
   // The cheat codes. They're secret: the Cheats box in Settings only takes typed codes and lists nothing.
   const CHEATS = {
     // every card
-    unlockall() {
+    'unlock-all-now'() {
       Save.d.unlocked = CARD_IDS.slice();
       return 'All ' + CARD_IDS.length + ' cards unlocked';
     },
-    // back to 0 XP and the starter cards; the campaign goes too
-    resetall() {
-      const name = Save.d.name,
-        set = Save.d.set;
-      Save.d = Save.def();
-      Save.d.name = name;
-      Save.d.set = set;
-      return 'Everything reset: 0 XP, starter cards only';
+    // back to the starter cards, no crowns and no XP; the campaign goes too
+    'reset-all-now'() {
+      startOver();
+      return 'Everything reset: no crowns, starter cards only';
     },
   };
   // Runs a cheat by name. Returns false for an unknown code.
@@ -2064,12 +1714,12 @@ const UI = (() => {
   }
 
   // ---------- back button (Android) & boot
+  // Where Back goes from most screens. In a room that's the lobby.
+  const home = () => (Lobby.open && cur !== 'lobby' ? 'lobby' : 'title');
   function back() {
+    if (Unbox.back()) return;
     if ($('modal').classList.contains('on')) {
-      if (pendingJob) {
-        pendingJob.cancel();
-        pendingJob = null;
-      }
+      if (Lobby.joining) Lobby.cancel();
       closeModal();
       if (Battle.paused) Battle.pause(false);
       return;
@@ -2097,10 +1747,8 @@ const UI = (() => {
       Modes.leaveDraft();
       return;
     }
-    if (cur !== 'title') {
-      show('title');
-      return;
-    }
+    if (cur === 'lobby') return Lobby.askLeave();
+    if (cur !== 'title') return show(home());
     if (window.AndroidLan && window.AndroidLan.quit) {
       const box = modal(
         `<h3 class="ol">Quit Crownfall?</h3><div class="row"><button class="btn blue small" id="qNo">No</button><button class="btn red small" id="qYes">Quit</button></div>`,
@@ -2124,7 +1772,7 @@ const UI = (() => {
     for (const b of document.querySelectorAll('[data-back]'))
       b.onclick = () => {
         Sound.play('click');
-        show('title');
+        show(home());
       };
     $('bCampaign').onclick = () => {
       Sound.play('click');
@@ -2159,6 +1807,10 @@ const UI = (() => {
       selColl = null;
       show('deck');
     };
+    $('bStore').onclick = $('tCrowns').onclick = () => {
+      Sound.play('click');
+      show('store');
+    };
     $('bSettings').onclick = () => {
       Sound.play('click');
       show('settings');
@@ -2167,45 +1819,13 @@ const UI = (() => {
       Sound.play('click');
       nameModal();
     };
-    $('tabOnline').onclick = () => {
-      $('tabOnline').classList.add('on');
-      $('tabLan').classList.remove('on');
-      $('paneOnline').style.display = '';
-      $('paneLan').style.display = 'none';
-      Sound.play('click');
-    };
-    $('tabLan').onclick = () => {
-      $('tabLan').classList.add('on');
-      $('tabOnline').classList.remove('on');
-      $('paneLan').style.display = '';
-      $('paneOnline').style.display = 'none';
-      Sound.play('click');
-    };
-    $('bHost').onclick = () => {
-      Sound.play('click');
-      hostOnline();
-    };
-    $('bJoin').onclick = () => {
-      Sound.play('click');
-      joinOnline();
-    };
-    $('bLanHost').onclick = () => {
-      Sound.play('click');
-      hostLan();
-    };
-    $('bLanJoin').onclick = () => {
-      Sound.play('click');
-      joinLan();
-    };
-    $('joinCode').addEventListener('keydown', e => {
-      if (e.key === 'Enter') joinOnline();
-    });
+    Lobby.boot();
     $('bEmote').onclick = () => {
       Sound.play('click');
       emotesMenu();
     };
     $('modal').addEventListener('pointerdown', e => {
-      if (e.target === $('modal') && !pendingJob && !inBattle) closeModal();
+      if (e.target === $('modal') && !Lobby.joining && !inBattle) closeModal();
     });
     window.__back = back;
     window.addEventListener('keydown', e => {
@@ -2262,11 +1882,8 @@ const UI = (() => {
       });
     }
     if (q.get('local')) {
-      const isHost = q.get('local') === 'host';
       if (q.get('name')) Save.d.name = q.get('name');
-      const job = Net.local(q.get('room') || 'test', isHost);
-      job.isHost = isHost;
-      runJob(job, 'Local link', '', 'Waiting for the other tab…');
+      Lobby.local(q.get('room') || 'test', q.get('local') === 'host');
     }
     show('title');
     // opened from an invite link: join that room right away
@@ -2274,8 +1891,9 @@ const UI = (() => {
       history.replaceState(null, '', location.pathname); // so reloading doesn't join again
       show('friend');
       $('joinCode').value = Net.cleanCode(q.get('join')).slice(0, 5);
-      joinOnline();
+      Lobby.joinOnline();
     } else Updates.autoCheck();
+    if (Save.d.acct.shared) Seat.start();
     let last = performance.now();
     const perf = { n: 0, t: 0 };
     const loop = t => {
@@ -2310,6 +1928,7 @@ const UI = (() => {
     boot,
     pause,
     show,
+    refresh,
     tut: Tut,
     cheat,
     level,
@@ -2319,6 +1938,15 @@ const UI = (() => {
       cardEl,
       cardInfo,
       vsScreen,
+      segUI,
+      twistUI,
+      TWISTS,
+      ARENA_N,
+      LEN_OPTS,
+      RATE_OPTS,
+      START_OPTS,
+      DRAFT_OPTS,
+      arenaOpts,
       enterBattle,
       endScreen,
       randomDeck,
@@ -2328,6 +1956,7 @@ const UI = (() => {
       BOT_B,
       BOT_Q,
       crownSvg,
+      starSvg,
       myAv,
     },
     toast,
@@ -2337,9 +1966,16 @@ const UI = (() => {
     refreshUpdates,
     // Is the player on the title screen with nothing open? (A good moment for the update popup.)
     idle: () =>
-      cur === 'title' && !inBattle && !pendingJob && !$('modal').classList.contains('on') && !$('vs').classList.contains('on'),
-    get netCtx() {
-      return netCtx;
+      cur === 'title' &&
+      !inBattle &&
+      !Lobby.open &&
+      !Lobby.joining &&
+      !Unbox.phase &&
+      !$('modal').classList.contains('on') &&
+      !$('vs').classList.contains('on'),
+    // the screen that's showing, or null in a battle
+    get screen() {
+      return cur;
     },
   };
 })();

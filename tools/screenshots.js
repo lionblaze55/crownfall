@@ -26,7 +26,10 @@ const BATTLES = [
     const stars = {};
     for (let i = 0; i < 24; i++) stars[i] = 1 + ((i * 7) % 3);
     const seen = { act1: 1, act2: 1, act3: 1 };
-    localStorage.setItem('crownfall.save', JSON.stringify({ beaten: 24, name: 'Rowan', stars, seen, unlocked: [] }));
+    localStorage.setItem(
+      'crownfall.save',
+      JSON.stringify({ beaten: 24, name: 'Rowan', crowns: 2450, stars, seen, unlocked: [] }),
+    );
   });
   await page.goto('file://' + path.join(ROOT, 'dist', 'index.html'));
   await page.evaluate(() => (Save.d.unlocked = CARD_IDS.slice()));
@@ -145,5 +148,19 @@ const BATTLES = [
   });
   await wait(900);
   await shot('gauntlet');
+  // the store, and a legendary coming out of a chest
+  await page.evaluate(() => {
+    Save.d.unlocked = START_CARDS.concat('bomber', 'zap', 'rifleman');
+    Save.d.week.cards = ['valkyrie', 'whelp', 'stormcaller'];
+    UI.show('store');
+  });
+  await wait(900);
+  await shot('store');
+  await page.evaluate(() => Unbox.open('sunfall', [{ id: 'hexwitch', fresh: true, n: 1 }]));
+  await page.waitForFunction(() => Unbox.phase === 'wait');
+  await page.click('#unbox');
+  await page.waitForFunction(() => document.querySelector('#ubSay.on'));
+  await wait(900);
+  await shot('unboxing');
   await browser.close();
 })();

@@ -90,7 +90,7 @@ const Net = (() => {
         }
         log('got ' + m.type + (m.payload && m.payload.msg ? ': ' + m.payload.msg : ''));
         if (m.type === 'OPEN') h.open && h.open();
-        else if (m.type === 'ID-TAKEN') h.err && h.err('That room code is already in use.');
+        else if (m.type === 'ID-TAKEN') h.taken ? h.taken() : h.err && h.err('That room code is already in use.');
         else if (m.type === 'ERROR' || m.type === 'INVALID-KEY')
           h.err && h.err('Matchmaking error: ' + ((m.payload && m.payload.msg) || m.type));
         else h.msg && h.msg(m);
@@ -122,6 +122,11 @@ const Net = (() => {
       } catch (e) {}
     }
   }
+
+  // A bare line to the server under a name of our own, for short messages without a match (see Seat in account.js).
+  // h: open(), taken() (someone else has that name), msg(m), err(text), lost().
+  const line = (id, h) => new Sig(PREFIX + id, h);
+  const lineName = id => PREFIX + id;
 
   // Wraps an open WebRTC data channel as a Conn.
   function rtcConn(pc, dc, sig) {
@@ -587,6 +592,9 @@ const Net = (() => {
     setLog: fn => (log = fn),
     hostOnline,
     joinOnline,
+    line,
+    lineName,
+    randCode,
     hostLan,
     joinLan,
     local,

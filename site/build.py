@@ -43,6 +43,7 @@ WIKI = [
     ("Getting-started", "Getting started"),
     ("How-to-play", "How to play"),
     ("Cards", "Cards"),
+    ("Store", "Store and crowns"),
     ("Campaign", "Campaign"),
     ("Game-modes", "Game modes"),
     ("Multiplayer", "Multiplayer"),

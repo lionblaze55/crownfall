@@ -25,7 +25,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Rules
-        run: node test/rules.js
+        run: node test/rules.js && node test/economy.js
       - name: Game in a browser
         run: python3 build.py && node test/browser.js
       - uses: actions/upload-artifact@v4

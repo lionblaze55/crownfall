@@ -5,7 +5,7 @@
   "license": "GPL-3.0-only",
   "scripts": {
     "build": "python3 build.py",
-    "test": "node test/rules.js && python3 build.py && node test/browser.js",
+    "test": "node test/rules.js && node test/economy.js && python3 build.py && node test/browser.js",
     "balance": "node test/balance.js",
     "format": "prettier --write src/*.js test/*.js"
   },

@@ -7,8 +7,10 @@
     <!-- Lets the updater hand a downloaded release to Android's installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- No cloud backup: an account belongs to one device, and a restored copy would be a second one. Players move
+         it with a code instead (src/account.js). -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:appCategory="game"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"

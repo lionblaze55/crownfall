@@ -84,7 +84,7 @@ jobs:
           if [ ! -s notes.md ]; then echo "See CHANGELOG.md." > notes.md; fi
           {
             echo
-            echo "**Install:** download \`Crownfall-$v.apk\` on your phone and open it. Updates install over earlier versions and keep your progress. \`Crownfall-$v.html\` is the same game for a browser."
+            echo "**Install:** download \`Crownfall-$v.apk\` on your phone and open it. It installs over earlier versions. \`Crownfall-$v.html\` is the same game for a browser."
             echo
             echo "SHA-256: \`$(cut -d' ' -f1 "Crownfall-$v.apk.sha256")\`"
           } >> notes.md

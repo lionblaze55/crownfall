@@ -45,7 +45,8 @@ npm test
 - `test/rules.js` runs without a browser. It checks that replayed matches come out identical, that every walking troop
   reaches the river from every tile over the right bridge, that troops don't get stuck
   in real matches, and that every ability, twist and boss does what it says.
-- `test/browser.js` plays the built game: the campaign, every arena, all sounds, the modes, room codes, LAN and the update popup.
+- `test/economy.js` checks the chests, prices, daily crowns and challenges, and prints how long unlocking everything takes.
+- `test/browser.js` plays the built game: the campaign, every arena, all sounds, the modes, the store, moving an account between two devices, the lobby and trading, room codes, LAN and the update popup.
   Screenshots go to `test/out/`.
 - The Kotlin tests cover version comparison, release notes and the LAN sockets.
 

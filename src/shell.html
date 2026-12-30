@@ -61,8 +61,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 @media (max-height:720px){#scr-title{gap:8px}.logo .crown{width:88px;height:66px}.logo h1{font-size:clamp(34px,10vw,52px)}.logo .sub{margin-top:6px}.menu{gap:9px;margin-top:6px}.menu .btn:not(.ghost){padding:11px 20px;font-size:15px}.ver{display:none}}
 @media (max-height:660px){.logo .crown{display:none}.menu .btn:not(.ghost){padding:9px 20px}#scr-title{gap:6px}}
 @media (max-height:560px) and (min-width:600px){.logo .crown{display:none}.menu{display:grid;grid-template-columns:260px 260px}.menu .ghost{grid-column:1/-1;justify-self:center}}
-.pair{display:flex;gap:10px;width:230px;animation:slideUp .45s .05s ease both}
-.pair .btn{min-width:0;flex:1;padding:15px 8px;font-size:15px;gap:6px;animation:none}
+.pair{display:flex;gap:10px;width:260px;animation:slideUp .45s .05s ease both}
+.menu .pair .btn{width:auto;min-width:0;flex:1;padding:15px 8px;font-size:15px;gap:6px;animation:none}
 .pair .btn svg{width:17px;height:17px}
 .seg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
 .seg button{flex:1 1 auto;min-width:56px;font:inherit;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--cream);background:rgba(255,244,227,.08);border:0;border-radius:9px;padding:10px 8px;cursor:pointer}
@@ -149,6 +149,97 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 .avg b{color:var(--cream)}
 .hint{font-size:13px;color:var(--mute);text-align:center;margin:10px 0;font-weight:600;line-height:1.45}
 .scroll>.hint{background:rgba(27,24,48,.82);color:var(--peach);padding:8px 12px;border-radius:10px}
+/* store */
+.btn.cream{background:var(--cream);color:var(--ink);box-shadow:0 5px 0 var(--mute)}.btn.cream:active{box-shadow:0 1px 0 var(--mute)}
+.btn.dot::after{content:'';position:absolute;top:-6px;right:-6px;width:18px;height:18px;background:var(--coral);border:3px solid var(--ink);border-radius:50%}
+.wallet{display:flex;align-items:center;gap:6px;min-width:46px;background:rgba(27,24,48,.85);padding:8px 12px;border-radius:20px;font-size:15px}
+.wallet svg,.trophy svg{width:20px;height:17px}.trophy{cursor:pointer}
+#storeBody .panel{margin-bottom:14px}
+#storeBody .lbl{display:flex;justify-content:space-between}#storeBody .lbl span{color:var(--peach);letter-spacing:.06em;text-transform:none}
+.chests{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chest{position:relative;background:rgba(255,244,227,.07);border-radius:14px;padding:4px 8px 12px;text-align:center;cursor:pointer;transition:transform .1s}
+.chest:active,.sale:active{transform:scale(.97)}
+.chest canvas{width:128px;height:128px;margin-bottom:-6px;max-width:100%}
+.chest b{display:block;font-size:14px}.chest span{display:block;font-size:12px;color:var(--mute);margin:2px 0 8px}
+.price{display:inline-flex;align-items:center;gap:5px;background:var(--gold);color:var(--ink);font-weight:900;font-size:14px;border-radius:9px;padding:6px 12px}
+.price svg{width:17px;height:14px}.price svg,.btn:not(.blue):not(.ghost):not([disabled]) .crn{filter:brightness(.32) saturate(.7)}.dear .price{background:var(--plum);color:var(--cream)}.dear .price svg,.own .price svg{filter:none}.own .price{background:rgba(134,185,111,.25);color:var(--sage)}
+.weekly{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sale{text-align:center;cursor:pointer;transition:transform .1s}.sale span{display:block;font-size:12px;margin:8px 0 6px}
+.sale .price{padding:6px 9px;font-size:13px}.sale.own .card{opacity:.55}
+.won{display:flex;align-items:center;gap:12px;text-align:left;outline:2px solid var(--gold)}.won>div:nth-child(2){flex:1}.won .hint{text-align:left;margin:3px 0 0}.won canvas{width:74px;height:74px;display:block}
+#ciPic canvas{width:150px;height:150px;margin:-10px 0 -12px}
+.odd{display:grid;grid-template-columns:88px 1fr 48px 64px;align-items:center;gap:8px;font-size:13px;text-align:left;margin:6px 0}
+.odd i,.task i{display:block;height:8px;background:rgba(255,244,227,.12);border-radius:4px;overflow:hidden}.odd u,.task u{display:block;height:100%;border-radius:4px;background:var(--sun)}
+.odd b{text-align:right}.odd small{color:var(--mute);font-size:11px;text-align:right}
+.btn svg.crn{width:19px;height:16px}
+.streak{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:4px 0}
+.streak div{background:rgba(255,244,227,.07);border-radius:9px;padding:7px 0;text-align:center;border:2px solid transparent}
+.streak small{display:block;font-size:9px;color:var(--mute);white-space:nowrap}.streak svg{width:22px;height:18px;margin:5px 0 1px}.streak b{display:block;font-size:13px}
+.streak .done{opacity:.45}.streak .now{border-color:var(--gold);background:rgba(242,193,78,.16);animation:pop .4s}
+.task{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,244,227,.08)}.task>div{flex:1}.task b{font-size:14px}.task i{margin:7px 0 4px}.task small{font-size:12px;color:var(--mute)}
+.task>span{display:flex;align-items:center;gap:5px;color:var(--gold);font-size:15px;font-weight:900}.task svg{width:18px;height:15px}
+.task.done{opacity:.55}.task.done u{background:var(--sage)}
+.prize{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;font-size:14px;color:var(--gold);margin:8px 0}.prize svg{width:18px;height:15px}.prize canvas{width:64px;height:64px;display:block}
+.acode{width:100%;height:118px;resize:none;border:0;border-radius:10px;background:var(--ink);color:var(--peach);font:600 12px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:10px;word-break:break-all;outline:none;box-shadow:inset 0 0 0 2px var(--teal);user-select:text;-webkit-user-select:text;touch-action:pan-y}
+/* lobby and trading */
+.lobby .panel{margin-bottom:14px}
+.seats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seat{text-align:center;background:rgba(255,244,227,.07);border-radius:14px;padding:14px 8px 12px;border:2px solid transparent}
+.seat .av{width:74px;height:74px;margin:0 auto 8px;border-radius:12px;overflow:hidden;background:var(--plum)}.seat .av canvas{width:100%;height:100%;display:block}
+.seat b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seat small{display:block;font-size:12px;color:var(--mute);margin:2px 0 8px}
+.seat span{display:inline-block;font-size:12px;padding:4px 10px;border-radius:7px;background:rgba(255,244,227,.1);color:var(--peach)}
+.seat.ok{border-color:var(--sage)}.seat.ok span{background:var(--sage);color:var(--ink)}
+.seat.empty{border:2px dashed rgba(255,244,227,.18);background:none}.seat.empty .av{opacity:.4}.seat.empty b{color:var(--mute)}
+.offered{outline:2px solid var(--gold)}
+.tcards{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.tcards .card{width:64px}.tcards.small .card{width:52px}
+.tcards .card .nm{font-size:7px;letter-spacing:0;padding:3px 1px}.tcards .card .nm.long{font-size:6px}.tcards .cost{transform:scale(.8);transform-origin:0 0}
+#modalBox .tcards{max-height:34vh;overflow-y:auto;touch-action:pan-y;padding-bottom:4px}
+#trTable{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}#trTable .side+.side{border-left:1px solid rgba(255,244,227,.12);padding-left:14px}#trTable .hint,#trTable .row{grid-column:1/-1}
+#trTable .side{min-height:104px}#trTable .none{grid-column:1/-1;color:var(--mute);font-size:14px;padding:22px 0;text-align:center}
+.card.spent{opacity:.3}
+/* copies of a card */
+.card .many{position:absolute;right:4px;top:4px;background:var(--ink);color:var(--gold);font-size:13px;font-weight:900;padding:2px 6px;border-radius:7px}.tcards .card .many{font-size:12px;padding:1px 5px;right:3px;top:3px}
+.card .tag{position:absolute;left:0;right:0;top:44%;text-align:center;font-size:9px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;background:var(--sage);color:var(--ink);padding:2px 0}.card .tag.last{background:var(--coral);color:var(--cream)}
+.gifts{display:flex;justify-content:center;margin:4px 0}.gifts canvas{width:92px;height:92px}
+.task.all{border-bottom:0}.task .pic canvas{width:64px;height:64px;display:block;margin:-6px 0}.task>.pic{flex:none}.task.all small{display:block;margin-top:4px;color:var(--peach)}
+#ubAll .got.gone{opacity:.25;filter:grayscale(1);transition:opacity .4s}
+#end .reward>div:first-child{display:flex}
+/* unboxing (chest.js) */
+#unbox{position:fixed;inset:0;z-index:58;display:none;overflow:hidden;background:#141024;cursor:pointer}
+#unbox.on{display:block;animation:fadeIn .25s}
+#unbox canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#unbox .card canvas{position:static}
+#ubCard{position:absolute;left:0;right:0;top:40%;height:0;display:flex;align-items:center;justify-content:center;perspective:900px}
+.ubc{width:min(46vw,190px,24vh);aspect-ratio:1/1.2;flex:none;position:relative;transform-style:preserve-3d}
+.ubc .turn{position:absolute;inset:0;transform-style:preserve-3d}
+.ubc .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px}
+.ubc .bk{transform:rotateY(180deg);background:linear-gradient(145deg,#3a2d55,#1b1830);border:5px solid var(--c);display:flex;align-items:center;justify-content:center;box-shadow:0 0 26px -4px var(--c)}
+.ubc .bk svg{width:56%}
+.ubc .card{height:100%;border-radius:16px;box-shadow:none;cursor:inherit}.ubc .card{padding:6px!important}.ubc .card canvas{border-radius:11px}
+.ubc .card .cost{width:42px;height:47px;font-size:24px;left:9px;top:9px}.ubc .card .nm,.ubc .card .nm.long{font-size:15px;padding:9px 4px;bottom:6px;left:6px;right:6px;border-radius:0 0 11px 11px}
+.ubc .fr{transition:box-shadow .4s}.ubc.out .fr{box-shadow:0 0 34px 0 var(--c)}
+.ubc.hold{animation:ubHold .07s linear infinite alternate}.ubc.hold .bk{box-shadow:0 0 60px 10px var(--c),inset 0 0 40px var(--c)}
+@keyframes ubHold{from{transform:translate(-2px,1px) rotate(-.8deg)}to{transform:translate(2px,-1px) rotate(.8deg)}}
+.ubc.t-legendary.out,.ubc.t-epic.out{animation:float 3s ease-in-out infinite}
+.ubc.t-legendary.out .fr::after,.ubc.t-epic.out .fr::after{content:'';position:absolute;inset:0;border-radius:16px;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%) 0 0/300% 100%;animation:ubShine 2.6s ease-in-out infinite}
+@keyframes ubShine{0%{background-position:120% 0}55%,100%{background-position:-60% 0}}
+#ubSay{position:absolute;left:0;right:0;top:calc(40% + min(33vw,132px,17vh));text-align:center;display:none}
+#ubSay.on{display:block;animation:pop .35s ease both}
+#ubSay b{display:block;font-size:26px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;text-shadow:0 3px 0 rgba(10,8,20,.6)}
+#ubSay.t-epic b{font-size:34px}#ubSay.t-legendary b{font-size:min(44px,11vw);letter-spacing:.12em}#ubSay.t-legendary.on{animation:slam .5s ease both}
+#ubSay span{display:block;font-size:18px;margin:2px 0 8px}
+#unbox i{display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:14px;color:var(--peach);background:rgba(20,16,36,.75);padding:6px 12px;border-radius:9px}
+#unbox i svg{width:18px;height:15px}#unbox i.new{background:var(--sage);color:var(--ink);font-weight:900;text-transform:uppercase;letter-spacing:.06em}
+#ubHint{position:absolute;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));text-align:center;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--cream);animation:pulse 1.5s infinite;text-shadow:0 2px 4px #000a}
+#ubLeft{position:absolute;left:16px;top:calc(20px + env(safe-area-inset-top));font-size:14px;color:var(--peach)}
+#ubSkip{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top))}
+#ubAll{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;cursor:default}
+#ubAll.on{display:flex}#ubAll h2{margin:0;font-size:24px;letter-spacing:.08em;text-transform:uppercase}
+#ubAll .grid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,96px));gap:16px 12px;justify-content:center;width:100%;max-width:440px}
+#ubAll .got{position:relative;animation:pop .35s ease both;text-align:center}#ubAll .got .card{box-shadow:0 0 18px -2px var(--c)}
+#ubAll .got i{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font-size:11px;padding:3px 7px;white-space:nowrap}#ubAll .got i svg{width:13px;height:11px}
+#ubAll .sum{font-size:15px;color:var(--peach);margin-top:6px;text-align:center}#ubAll .sum b{color:var(--cream)}#ubAll .sum svg{width:16px;height:13px}
+@media (max-height:520px){.ubc .card .nm{display:none}.ubc .card .cost{transform:scale(.7);transform-origin:0 0}}
 /* modal */
 .modal{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(18,14,32,.72);padding:16px}
 .modal.on{display:flex;animation:fadeIn .2s}
@@ -196,6 +287,10 @@ input[type=range]{width:150px;accent-color:var(--sun)}
 #end .reward{display:flex;flex-direction:column;align-items:center;gap:8px;perspective:600px}
 #end .reward .card{width:90px;animation:flip .7s ease both}
 #end .reward .lbl{font-size:13px;color:var(--gold);margin:0}
+#end .reward canvas{width:110px;height:110px;display:block;animation:pop .5s 1.2s both}
+#end .earned{text-align:center;animation:pop .4s .7s both;max-width:360px;padding:0 12px}
+#end .earned .sum{display:flex;align-items:center;justify-content:center;gap:8px;font-size:32px;font-weight:900;color:var(--gold)}#end .earned .sum svg{width:36px;height:30px}
+#end .earned .lines{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:4px}#end .earned .lines b{color:var(--cream)}
 /* in-battle overlay controls */
 #hudBtns{position:fixed;z-index:20;display:none;gap:6px}
 #hudBtns.on{display:flex}
@@ -225,8 +320,8 @@ input[type=range]{width:150px;accent-color:var(--sun)}
 #story .actcard p{text-transform:none;letter-spacing:0}
 /* campaign map */
 .wmap{margin:4px 0 8px;box-shadow:0 6px 0 rgba(10,8,20,.3);border-radius:14px;background:var(--ink)}
-.shards{display:flex;gap:5px;align-items:center;justify-content:center;margin:2px 0 10px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--peach)}
-.shards svg{width:16px;height:20px}
+.shards{display:flex;gap:5px;align-items:center;justify-content:center;margin:2px auto 10px;padding:6px 12px;width:max-content;max-width:100%;white-space:nowrap;background:rgba(27,24,48,.75);border-radius:14px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--peach)}
+.shards svg{width:16px;height:20px}.shards svg:first-child{width:20px;height:17px}
 .rules{margin:10px 0 0;text-align:left;font-size:13px}
 .rules div{background:rgba(232,96,76,.14);border-left:3px solid var(--coral);padding:6px 10px;margin:5px 0;border-radius:6px;color:var(--cream);font-weight:600}
 .rules div.good{background:rgba(46,140,136,.18);border-left-color:var(--teal)}
@@ -245,7 +340,7 @@ input[type=range]{width:150px;accent-color:var(--sun)}
 
 <div id="poster"></div>
 <section id="scr-title" class="screen">
-  <div class="trophy" id="tStars"></div>
+  <div class="trophy" id="tCrowns"></div>
   <div class="logo">
     <svg class="crown" viewBox="0 0 128 96"><polygon points="12,84 6,26 38,52" fill="#f2c14e"/><polygon points="12,84 38,52 64,84" fill="#d99a2b"/><polygon points="38,52 64,8 64,84" fill="#ffd970"/><polygon points="64,8 90,52 64,84" fill="#f2c14e"/><polygon points="64,84 90,52 116,84" fill="#d99a2b"/><polygon points="90,52 122,26 116,84" fill="#ffd970"/><polygon points="10,78 118,78 114,92 14,92" fill="#b5652a"/><polygon points="10,78 64,78 64,92 14,92" fill="#c9782f"/><polygon points="64,44 72,56 64,68 56,56" fill="#e8604c"/><polygon points="64,44 72,56 64,56" fill="#ff8a70"/><polygon points="34,62 40,70 34,78 28,70" fill="#2e8c88"/><polygon points="94,62 100,70 94,78 88,70" fill="#2e8c88"/></svg>
     <h1>CROWNFALL</h1>
@@ -260,7 +355,10 @@ input[type=range]{width:150px;accent-color:var(--sun)}
     <button class="btn blue" id="bFriend"><svg viewBox="0 0 20 20"><polygon points="2,10 7,5 10,8 13,5 18,10 10,18" fill="#fff4e3"/></svg>Battle a friend</button>
     <button class="btn" id="bRun" style="background:#a77bd6;color:#1b1830;box-shadow:0 5px 0 #6c4a9a"><svg viewBox="0 0 20 20"><polygon points="2,18 2,13 7,13 7,9 12,9 12,5 18,5 18,18" fill="#1b1830"/><polygon points="14,4 16,0 18,4" fill="#1b1830"/></svg>Gauntlet</button>
     <button class="btn" id="bBoss" style="background:#5a4a6e;color:#fff4e3;box-shadow:0 5px 0 #3a2f4a"><svg viewBox="0 0 20 20"><polygon points="1,2 6,6 14,6 19,2 17,12 12,18 8,18 3,12" fill="#fff4e3"/><polygon points="5,9 9,11 6,12" fill="#e8604c"/><polygon points="15,9 11,11 14,12" fill="#e8604c"/></svg>Boss fight</button>
-    <button class="btn green" id="bDeck"><svg viewBox="0 0 20 20"><polygon points="3,4 11,2 13,16 5,18" fill="#1b1830"/><polygon points="9,3 17,5 15,19 11,17" fill="#1b1830" opacity=".6"/></svg>Battle deck</button>
+    <div class="pair">
+      <button class="btn green" id="bDeck"><svg viewBox="0 0 20 20"><polygon points="3,4 11,2 13,16 5,18" fill="#1b1830"/><polygon points="9,3 17,5 15,19 11,17" fill="#1b1830" opacity=".6"/></svg>Deck</button>
+      <button class="btn cream" id="bStore"><svg viewBox="0 0 20 20"><polygon points="1,9 3,4 7,2 13,2 17,4 19,9" fill="#1b1830"/><polygon points="1,11 8,11 8,14 12,14 12,11 19,11 18,18 2,18" fill="#1b1830"/><rect x="9" y="9" width="2" height="4" fill="#1b1830"/></svg>Store</button>
+    </div>
     <button class="btn ghost small" id="bSettings" style="min-width:150px">Settings</button>
   </div>
   <div class="ver" id="verLbl"></div>
@@ -283,30 +381,25 @@ input[type=range]{width:150px;accent-color:var(--sun)}
     </div>
     <div class="hint">Tap a card in your collection, then tap a deck slot to swap. Tap a deck card for details. The preset you leave selected is the deck you play with.</div>
     <div class="panel"><div class="lbl">Collection <span id="collCount"></span></div><div class="coll" id="coll"></div></div>
+    <div class="panel" id="sparePanel" style="margin-top:16px"><div class="lbl">Spare cards</div><div class="tcards" id="spares"></div><div class="hint">Trade them with a friend in a room, or destroy them for crowns.</div><div class="row"><button class="btn small red" id="bDestroyAll"></button></div></div>
+  </div>
+</section>
+
+<section id="scr-store" class="screen">
+  <div class="hdr"><button class="btn icon ghost" data-back><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="13,2 5,10 13,18 15,16 9,10 15,4" fill="#fff4e3"/></svg></button><h2>Store</h2><div class="wallet" id="stCrowns"></div></div>
+  <div class="scroll">
+    <div class="tabs"><button id="tabShop">Shop</button><button id="tabRewards">Rewards</button></div>
+    <div id="storeBody"></div>
   </div>
 </section>
 
 <section id="scr-friend" class="screen">
   <div class="hdr"><button class="btn icon ghost" data-back><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="13,2 5,10 13,18 15,16 9,10 15,4" fill="#fff4e3"/></svg></button><h2>Battle a Friend</h2><div style="width:46px"></div></div>
   <div class="scroll">
-    <div class="panel" id="rulesPanel" style="margin-bottom:16px">
-      <div class="lbl" style="display:flex;justify-content:space-between;align-items:center">Match rules <button class="btn small ghost" id="fStd" style="min-width:0;padding:6px 10px;font-size:11px">Standard</button></div>
-      <div class="hint" style="text-align:left;margin:0 0 8px">Game</div><div class="seg" id="fGame"></div>
-      <div id="rowBoss" style="display:none"><div class="hint" style="text-align:left;margin:0 0 8px">Boss</div><div class="seg" id="fBoss"></div><div class="hint" style="text-align:left;margin:0 0 8px">You and your friend hold one castle together. Four minutes to bring the boss down.</div></div>
-      <div id="rowVersus">
-      <div class="hint" style="text-align:left;margin:0 0 8px">Decks</div><div class="seg" id="fDraft"></div>
-      <div class="hint" style="text-align:left;margin:0 0 8px">Twists</div><div class="seg" id="fTwist"></div>
-      <div class="hint" style="text-align:left;margin:0 0 8px">Match length</div><div class="seg" id="fLen"></div>
-      <div class="hint" style="text-align:left;margin:0 0 8px">Mana rate</div><div class="seg" id="fRate"></div>
-      <div class="hint" style="text-align:left;margin:0 0 8px">Starting mana</div><div class="seg" id="fStart"></div>
-      <div class="hint" style="text-align:left;margin:0 0 8px">Arena</div><div class="seg" id="fArena"></div>
-      </div>
-      <div class="hint" style="text-align:left;margin:0">Whoever creates or hosts the room sets the rules. When you join, you play by the host's rules.</div>
-    </div>
     <div class="panel">
       <div class="tabs"><button id="tabOnline" class="on">Room code</button><button id="tabLan">Local Wi-Fi</button></div>
       <div id="paneOnline">
-        <div class="hint">Play anyone over the internet. One player creates a room and shares the 5-letter code.</div>
+        <div class="hint">Play anyone over the internet. One player creates a room and shares the 5-letter code. In the room you can battle and trade cards.</div>
         <div class="row"><button class="btn" id="bHost">Create Room</button></div>
         <div style="margin:18px 0 8px" class="lbl">Or join a room</div>
         <input class="txt" id="joinCode" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters">
@@ -323,6 +416,45 @@ input[type=range]{width:150px;accent-color:var(--sun)}
         <div id="lanNo" class="hint" style="font-size:15px;line-height:1.5">Offline LAN play runs in the <b>Android app</b> (it opens a local connection between phones).<br><br>In the browser, use <b>Room Code</b> — it works on the same Wi-Fi too.</div>
       </div>
     </div>
+  </div>
+</section>
+
+<section id="scr-lobby" class="screen">
+  <div class="hdr"><button class="btn icon ghost" id="lbLeave"><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="13,2 5,10 13,18 15,16 9,10 15,4" fill="#fff4e3"/></svg></button><h2>Lobby</h2><div style="width:46px"></div></div>
+  <div class="scroll lobby">
+    <div class="panel offered" id="lbOffer"></div>
+    <div class="panel">
+      <div class="seats" id="lbSeats"></div>
+      <div id="lbWait" style="text-align:center;margin-top:14px"></div>
+      <div id="lbGo"><div class="hint" id="lbNote"></div>
+      <div class="row"><button class="btn green" id="lbReady">Ready</button></div>
+      <div class="row"><button class="btn small blue" id="lbTrade">Trade cards</button></div></div>
+      <div class="row"><button class="btn small ghost" id="lbDeck">Change deck</button></div>
+    </div>
+    <div class="panel" id="rulesPanel" >
+      <div class="lbl" style="display:flex;justify-content:space-between;align-items:center">Match rules <button class="btn small ghost" id="fStd" style="min-width:0;padding:6px 10px;font-size:11px">Standard</button></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Game</div><div class="seg" id="fGame"></div>
+      <div id="rowBoss" style="display:none"><div class="hint" style="text-align:left;margin:0 0 8px">Boss</div><div class="seg" id="fBoss"></div><div class="hint" style="text-align:left;margin:0 0 8px">You and your friend hold one castle together. Four minutes to bring the boss down.</div></div>
+      <div id="rowVersus">
+      <div class="hint" style="text-align:left;margin:0 0 8px">Decks</div><div class="seg" id="fDraft"></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Twists</div><div class="seg" id="fTwist"></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Match length</div><div class="seg" id="fLen"></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Mana rate</div><div class="seg" id="fRate"></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Starting mana</div><div class="seg" id="fStart"></div>
+      <div class="hint" style="text-align:left;margin:0 0 8px">Arena</div><div class="seg" id="fArena"></div>
+      </div>
+      <div class="hint" style="text-align:left;margin:0">You made this room, so you set the rules.</div>
+    </div>
+    <div class="panel" id="lbRules"><div class="lbl">Match rules</div><div id="lbRulesText" style="font-size:15px"></div><div class="hint" style="text-align:left;margin-bottom:0">Your friend made this room and sets the rules.</div></div>
+  </div>
+</section>
+
+<section id="scr-trade" class="screen">
+  <div class="hdr"><button class="btn icon ghost" data-back><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="13,2 5,10 13,18 15,16 9,10 15,4" fill="#fff4e3"/></svg></button><h2>Trade</h2><div style="width:46px"></div></div>
+  <div class="scroll lobby">
+    <div class="panel offered" id="trOffer"></div>
+    <div class="panel" id="trTable"></div>
+    <div class="panel"><div class="tabs"><button id="trMine"></button><button id="trTheirs"></button></div><div class="coll" id="trCards"></div><div class="hint" id="trHint" style="margin-bottom:0"></div></div>
   </div>
 </section>
 
@@ -379,6 +511,12 @@ input[type=range]{width:150px;accent-color:var(--sun)}
     <div class="set">Reset progress<button class="btn small red" id="bReset">Reset</button></div>
     <div class="set">Cheats<button class="btn small ghost" id="bCheats">Open</button></div>
   </div>
+  <div class="panel" style="margin-top:14px">
+    <div class="lbl">Account <span id="acTag"></span></div>
+    <div class="set">Move to another device<button class="btn small blue" id="bExport">Get a code</button></div>
+    <div class="set">Bring an account here<button class="btn small blue" id="bImport">Enter a code</button></div>
+    <div class="hint">Your progress is only on this device. A code moves it to another one.</div>
+  </div>
   <div class="panel" id="updRows" style="margin-top:14px">
     <div class="lbl">Updates</div>
     <div class="set">Check when the app opens<div class="tog" id="tUpd"></div></div>
@@ -387,7 +525,7 @@ input[type=range]{width:150px;accent-color:var(--sun)}
   </div>
   <div class="panel about" style="margin-top:14px">
     <div class="lbl">About</div>
-    <p>Crownfall is free and open source, with no ads, accounts or tracking.</p>
+    <p>Crownfall is free and open source, with no ads, sign-ups or tracking. Crowns can’t be bought with money.</p>
     <p><a href="https://github.com/lionblaze55/crownfall" target="_blank" rel="noopener">Source code</a> · <a href="https://lionblaze55.github.io/crownfall/wiki/" target="_blank" rel="noopener">Wiki</a> · <a href="https://ko-fi.com/lionblaze55" target="_blank" rel="noopener">Support on Ko-fi</a></p>
   </div></div>
 </section>
@@ -395,6 +533,7 @@ input[type=range]{width:150px;accent-color:var(--sun)}
 <div class="modal" id="modal"><div class="box panel" id="modalBox"></div></div>
 <div id="vs"></div>
 <div id="end"></div>
+<div id="unbox"></div>
 <div id="hudBtns"><button class="btn icon" id="bEmote" style="width:40px;height:40px;background:#1b1830;box-shadow:none"><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="2,3 18,3 18,14 9,14 4,18 5,14 2,14" fill="#fff4e3"/></svg></button></div>
 <div id="emotes"></div>
 <div id="power"></div>

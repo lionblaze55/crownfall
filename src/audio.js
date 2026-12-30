@@ -617,6 +617,87 @@ const Sound = (() => {
       return finish(o, 0.55);
     },
     spawn: () => finish(Nz(0.25, 0.01, 0.08, [['lp', 600, 0.7]]), 0.4),
+    // chests (see chest.js)
+    latch: () => {
+      const o = buf(0.4);
+      mixInto(o, Nz(0.05, 0.001, 0.015, [['bp', 3200, 3]]), 0, 0.9);
+      mixInto(o, T('sq', 0.09, 420, 300, 0.001, 0.02, { pw: 0.3 }), 0.02, 0.3);
+      mixInto(o, Nz(0.06, 0.001, 0.02, [['bp', 1900, 3]]), 0.11, 0.8);
+      mixInto(o, T('sin', 0.15, 190, 90, 0.002, 0.04), 0.11, 0.7);
+      return finish(o, 0.6);
+    },
+    // rises a little; play it faster for each step up
+    charge_up: () => {
+      const o = buf(0.55);
+      mixInto(o, T('tri', 0.4, 220, 440, 0.02, 0.14), 0, 0.6);
+      mixInto(o, T('sin', 0.45, 440, 880, 0.02, 0.14), 0.03, 0.35);
+      mixInto(o, Nz(0.4, 0.15, 0.1, [['bp', 900, 1.5, 3200]]), 0, 0.3);
+      mixInto(o, T('sin', 0.2, 110, 60, 0.002, 0.07), 0, 0.8);
+      return finish(o, 0.6);
+    },
+    chest_open: () => {
+      const o = buf(1.6);
+      mixInto(o, T('sin', 0.5, 130, 40, 0.002, 0.15), 0, 1);
+      mixInto(o, Nz(0.9, 0.01, 0.25, [['bp', 600, 0.8, 5000]]), 0, 0.7);
+      [392, 494, 587, 784, 988, 1175].forEach((f, i) => {
+        mixInto(o, T('tri', 0.8, f, f, 0.005, 0.28), 0.05 + i * 0.035, 0.22);
+        mixInto(o, T('sin', 0.9, f * 2, f * 2, 0.005, 0.3), 0.05 + i * 0.035, 0.1);
+      });
+      return finish(o, 0.75);
+    },
+    // a card turned over, one sound per tier
+    reveal: () => finish(mixInto(T('tri', 0.25, 523, 523, 0.003, 0.09), T('sin', 0.25, 784, 784, 0.003, 0.08), 0.05, 0.6), 0.45),
+    reveal2: () => {
+      const o = buf(0.6);
+      [523, 659, 784].forEach((f, i) => mixInto(o, T('tri', 0.35, f, f, 0.003, 0.12), i * 0.06, 0.5));
+      return finish(o, 0.5);
+    },
+    reveal3: () => {
+      const o = buf(1.1);
+      [440, 554, 659, 880, 1109].forEach((f, i) => {
+        mixInto(o, T('tri', 0.5, f, f, 0.003, 0.18), i * 0.055, 0.4);
+        mixInto(o, T('sin', 0.6, f * 2, f * 2, 0.003, 0.2), i * 0.055, 0.18);
+      });
+      mixInto(o, Nz(0.5, 0.005, 0.15, [['bp', 5200, 2]]), 0.05, 0.2);
+      return finish(o, 0.6);
+    },
+    reveal4: () => {
+      const o = buf(1.9);
+      mixInto(o, T('sin', 0.8, 98, 49, 0.003, 0.25), 0, 0.9);
+      [311, 392, 466, 622, 784, 932, 1245].forEach((f, i) => {
+        mixInto(o, T('saw', 0.6, f, f, 0.01, 0.22), i * 0.06, 0.12);
+        mixInto(o, T('sin', 1.0, f * 2, f * 2, 0.005, 0.35), i * 0.06, 0.2);
+      });
+      mixInto(o, Nz(1.2, 0.02, 0.35, [['bp', 4200, 1.5, 9000]]), 0, 0.3);
+      return finish(o, 0.7);
+    },
+    reveal5: () => {
+      const o = buf(3.2);
+      mixInto(o, T('sin', 1.4, 82, 41, 0.003, 0.45), 0, 1);
+      mixInto(o, Nz(1.6, 0.005, 0.4, [['lp', 5000, 0.7, 400]]), 0, 0.5);
+      // brass: three chords up to the home key
+      [
+        [262, 330, 392],
+        [294, 370, 440],
+        [392, 494, 587, 784],
+      ].forEach((chord, i) =>
+        chord.forEach(f => {
+          mixInto(o, T('saw', i < 2 ? 0.3 : 1.6, f, f, 0.015, i < 2 ? 0.12 : 0.6, { sus: 0.4, vib: 0.004 }), i * 0.17, 0.14);
+          mixInto(o, T('tri', i < 2 ? 0.3 : 1.6, f / 2, f / 2, 0.01, 0.4), i * 0.17, 0.16);
+        }),
+      );
+      [1568, 1976, 2349, 3136].forEach((f, i) => mixInto(o, T('sin', 1.4, f, f, 0.004, 0.4), 0.42 + i * 0.09, 0.14));
+      return finish(o, 0.85);
+    },
+    coins: () => {
+      const o = buf(0.7);
+      for (let i = 0; i < 5; i++) {
+        const f = 2100 + ((i * 613) % 900);
+        mixInto(o, T('sin', 0.22, f, f, 0.001, 0.05), i * 0.055, 0.5);
+        mixInto(o, T('sin', 0.18, f * 1.51, f * 1.51, 0.001, 0.03), i * 0.055, 0.3);
+      }
+      return finish(o, 0.45);
+    },
     win: () => {
       const o = buf(2.2);
       [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => {

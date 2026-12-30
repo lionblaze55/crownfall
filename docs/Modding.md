@@ -13,9 +13,8 @@ Changing numbers is safe. Then:
 
 Don't rename the ids (`knight`, `giant`). Saves and multiplayer use them. `n` is the name players see.
 
-For a new card, add a line, then give it a look in `look()` in `art3d.js`, a 2D look in `art.js` and sounds in `SFX` in
-`audio.js`. To make it winnable, put its id in a stage's `reward`. Cards unlock by level in the order of the stage
-rewards (`UNLOCK_ORDER` in `story.js`); `XP_LEVEL` and `LEVEL_CARDS` there set how fast.
+For a new card, add a line at the end of `CARDS` (account codes store cards by their place in the table), then give it a look in `look()` in `art3d.js`, a 2D look in `art.js` and sounds in `SFX` in
+`audio.js`. Its tier, `rar`, decides which chests it turns up in and what it costs.
 
 The abilities are fields too: `shield`, `slow`, `chain` and `chainRng`, `ramp`, `healEvery` with `healAmt` and `healRad`,
 and `rage` for spells. `node test/rules.js` has a small staged fight for each, which is a good place to copy from.
@@ -30,7 +29,7 @@ Acts I and II are in `STAGES` in `data.js`, Act III in `story.js`.
 | `deck` | Eight card ids |
 | `ai` | How well it plays; see the top of `ai.js` |
 | `mul` | Health and damage of its troops and towers, 1 is the same as yours |
-| `reward` | Cards the player gets for winning |
+| `chest` | A chest for the first win, if any |
 | `av` | Its portrait |
 | `rules` | Special rules, below |
 
@@ -45,6 +44,26 @@ Acts I and II are in `STAGES` in `data.js`, Act III in `story.js`.
 
 Dialogue is in `STORY` in `story.js`, in the same order as the stages. `node test/balance.js campaign` shows how often a
 decent player beats each stage.
+
+## Crowns, chests and challenges
+
+Everything about earning and spending is in [`src/economy.js`](../src/economy.js):
+
+| What | Where |
+|---|---|
+| Chest prices, odds and number of cards | `CHESTS` |
+| Card prices, and crowns for destroying a spare | `CARD_PRICE`, `REFUND` |
+| What battles pay | `PAY`, `PAY_TIMES`, `LEVEL_CROWNS`, `stagePay` |
+| Daily crowns | `STREAK` |
+| Weekly challenges, and the chest for finishing them | `TASKS`, `WEEK_CHEST` |
+| Free chests for new players | `WELCOME` |
+
+`node test/economy.js` checks the rules, then plays thousands of days and prints how long different players need to collect
+the cards. With the current numbers, five matches a day gets you half the cards in about ten days and all of them in
+about eight and a half months. Run `node tools/cards-page.js` afterwards to update the [store page](Store.md).
+
+How a chest looks is in `LOOKS` and `model` in [`src/chest.js`](../src/chest.js). `TIER_FX` there sets how big the show is
+for each tier.
 
 ## Arenas
 

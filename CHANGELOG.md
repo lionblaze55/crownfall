@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.11.0
+
+**Everyone starts over with this version.** Cards, levels and the campaign go back to the beginning. Your name and
+settings stay.
+
+- **Crowns and a store.** Every battle pays crowns, more for wins, towers and harder opponents. Spend them on four kinds
+  of chests, or on one of three cards that change every Monday.
+- **Five tiers.** Cards are now common, uncommon, rare, epic or legendary. Better chests have more cards and better odds,
+  and you can see the odds before you buy. You can own several copies of a card, trade the spares or destroy them for
+  a few crowns.
+- **Unboxing.** Chests shake, glow and burst open, and the better the card, the bigger the show.
+- **Daily crowns** that grow with your streak, and three **weekly challenges**. Finishing all three gives a chest.
+- **Three free chests** to start you off.
+- Cards come only from chests and the store now. Levels and campaign stages give crowns instead, and four stages give a
+  chest.
+- **Accounts.** Your progress belongs to your device. Settings has a code that moves it to another one, and the old device
+  then starts fresh. Android's cloud backup no longer copies progress.
+- **A lobby.** Rooms no longer start by themselves. You both sit in the lobby until you've tapped Ready, and you can come
+  back to it after a battle.
+- **Trading.** In the lobby you can offer any number of cards for any number of your friend's, or give cards away. Trades
+  are final.
+- Campaign stages and bosses show stars instead of crowns.
+
+For multiplayer, both players need to update.
+
 ## 1.10.0
 
 - **Day and night.** When double mana starts, the sun goes down. A few cards change with it: Longbows and the Sunlance

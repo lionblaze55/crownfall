@@ -35,8 +35,22 @@ function load(seed = 1) {
     'regionOf',
     'stageFeat',
     'ALL_FEAT',
+    'START_CARDS',
+    'XP_LEVEL',
+    'TIERS',
+    'CHESTS',
+    'CHEST_IDS',
+    'CARD_PRICE',
+    'REFUND',
+    'PAY_TIMES',
+    'LEVEL_CROWNS',
+    'STREAK',
+    'WELCOME',
+    'WEEK_CHEST',
+    'TASKS',
+    'Eco',
   ];
-  const source = ['data.js', 'story.js', 'sim.js', 'ai.js']
+  const source = ['data.js', 'story.js', 'economy.js', 'sim.js', 'ai.js']
     .map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'))
     .join('\n');
   vm.runInContext(source + `\nObject.assign(globalThis, { ${names.join(', ')} });`, ctx, { filename: 'game.js' });

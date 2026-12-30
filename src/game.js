@@ -33,7 +33,8 @@ const Battle = (() => {
     endTimer = 0;
   let local = [], // our commands waiting for the next tick
     seq = 0,
-    pending = []; // cards played but not on the field yet, drawn as ghosts
+    pending = [], // cards played but not on the field yet, drawn as ghosts
+    played = []; // every card we've played in this battle, for the weekly challenges
   // lockstep
   let D = 3, // how many ticks ahead commands are sent; follows the connection
     D0 = 3, // D at the start: no commands exist for ticks before this
@@ -107,6 +108,7 @@ const Battle = (() => {
     local = [];
     pending = [];
     seq = 0;
+    played = [];
     ai = null;
     ai2 = null;
     if (mode === 'ai' && o.boss) ally = new AIPlayer(0, o.allyProf, { seat: 2 });
@@ -395,6 +397,7 @@ const Battle = (() => {
     if (ev.length) {
       R.onEvents(ev, S);
       sounds(ev);
+      for (const e of ev) if (e.e === 'play' && e.seat === seat) played.push(e.card);
       if (opts && opts.onEv) opts.onEv(ev, S);
     }
     if (S.tick === S.x2T) Sound.setIntense(1);
@@ -415,7 +418,8 @@ const Battle = (() => {
   // Hands the result to the results screen.
   function showEnd() {
     Sound.play(S.winner === me ? 'win' : S.winner === -1 ? 'crown' : 'lose');
-    if (onEnd) onEnd({ winner: S.winner, me, crowns: [S.players[0].crowns, S.players[1].crowns], reason: S.reason, mode, S });
+    if (onEnd)
+      onEnd({ winner: S.winner, me, crowns: [S.players[0].crowns, S.players[1].crowns], reason: S.reason, mode, S, played });
   }
 
   // --------- commands

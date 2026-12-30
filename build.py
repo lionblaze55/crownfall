@@ -12,10 +12,12 @@ SRC = ROOT / "src"
 
 # Each file only uses things defined in the ones before it, so the order matters.
 ORDER = [
-    "data.js", "story.js",                                      # game data
+    "data.js", "story.js", "economy.js",                        # game data, crowns and chests
     "sim.js", "ai.js",                                          # rules and computer opponent
     "art.js", "paint.js", "gl.js", "art3d.js", "render.js",     # graphics
-    "audio.js", "net.js", "game.js", "updates.js", "ui.js", "modes.js",  # sound, multiplayer, battle, menus
+    "audio.js", "net.js", "account.js", "save.js", "game.js",   # sound, multiplayer, saves, battle
+    "updates.js", "chest.js", "ui.js", "modes.js", "store.js",  # menus
+    "lobby.js", "trade.js",                                     # playing with a friend
 ]
 
 
