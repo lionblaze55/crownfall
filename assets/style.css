@@ -1,0 +1,128 @@
+/*
+ * Crownfall website, in the game's own look (src/shell.html): ink and dusk purple, sunset orange,
+ * chunky buttons with a solid edge underneath, and flat low-poly hills.
+ */
+:root {
+  --ink: #1b1830; --night: #241f3d; --plum: #3a2d55; --line: rgba(255, 244, 227, .1);
+  --cream: #fff4e3; --mute: #b9a9c9; --peach: #ffc98f;
+  --sun: #f39a4a; --sun-edge: #b5652a; --teal: #2e8c88; --teal-edge: #1d5f5c; --gold: #f2c14e;
+}
+* { box-sizing: border-box; }
+html { background: var(--ink); color: var(--cream); }
+body { margin: 0; font: 500 16px/1.6 "Avenir Next", Montserrat, "Segoe UI", system-ui, Roboto, sans-serif; }
+a { color: var(--sun); text-decoration: none; }
+a:hover { text-decoration: underline; }
+img { max-width: 100%; display: block; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+.narrow { max-width: 780px; }
+.muted { color: var(--mute); }
+.small { font-size: 14px; }
+h1, h2, h3 { font-weight: 800; line-height: 1.2; }
+.eyebrow { color: var(--peach); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; margin: 0 0 10px; }
+
+/* header and footer */
+.top { position: sticky; top: 0; z-index: 5; background: var(--ink); border-bottom: 3px solid var(--sun); }
+.top-row { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--cream); font-size: 18px; font-weight: 800; }
+.brand img { border-radius: 7px; }
+.brand:hover { text-decoration: none; }
+.top-nav { display: flex; align-items: center; gap: 22px; }
+.top-nav a { color: var(--mute); font-size: 15px; font-weight: 700; }
+.top-nav a:hover, .top-nav a[aria-current] { color: var(--cream); text-decoration: none; }
+.top-nav .gh { display: flex; }
+.foot { border-top: 1px solid var(--line); margin-top: 90px; padding: 26px 0 40px; color: var(--mute); font-size: 14px; }
+/* phones: keep Play, Wiki, Download and GitHub */
+@media (max-width: 640px) {
+  .top-nav { gap: 15px; }
+  .top-nav a:nth-child(1), .top-nav a:nth-child(4) { display: none; }
+  .brand { font-size: 16px; }
+}
+@media (max-width: 420px) { .brand span { display: none; } }
+
+/* buttons, like the ones in the game */
+.btn {
+  display: inline-block; padding: 14px 24px; border-radius: 12px; font-weight: 800; color: var(--ink);
+  background: var(--sun); box-shadow: 0 5px 0 var(--sun-edge); transition: transform .08s, box-shadow .08s;
+}
+.btn:hover { text-decoration: none; filter: brightness(1.06); }
+.btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--sun-edge); }
+.btn.teal { background: var(--teal); color: var(--cream); box-shadow: 0 5px 0 var(--teal-edge); }
+
+/* landing page: a dusk sky with hills behind the title */
+.hero {
+  background:
+    url("hills.svg") bottom center / max(1400px, 100%) auto no-repeat,
+    linear-gradient(#2f2350, #6a3d6e 45%, #c4596a 80%);
+  overflow: hidden;
+}
+.hero-grid { display: grid; grid-template-columns: 1fr 300px; gap: 60px; align-items: center; padding-top: 70px; padding-bottom: 70px; }
+.hero h1 { font-size: clamp(44px, 11vw, 80px); line-height: 1; margin: 0 0 18px; text-shadow: 0 5px 0 var(--ink); }
+.lede { font-size: 19px; max-width: 31em; margin: 0; }
+.cta { display: flex; gap: 14px; flex-wrap: wrap; margin: 28px 0 18px; }
+.meta { font-size: 14px; color: var(--cream); }
+.phone { border-radius: 22px; border: 8px solid var(--ink); height: auto; }
+@media (max-width: 860px) {
+  .hero-grid { grid-template-columns: 1fr; gap: 40px; padding-top: 48px; }
+  .phone { max-width: 250px; margin: 0 auto; }
+  .lede { font-size: 17px; }
+}
+@media (max-width: 460px) { .cta .btn { flex: 1 1 100%; text-align: center; } }
+
+.section { padding-top: 64px; }
+.section h2 { font-size: 30px; margin: 0 0 20px; }
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.feat, .support, .steps li, .release-card { background: var(--night); border-radius: 16px; }
+.feat { padding: 20px 22px; }
+.feat h3 { margin: 0 0 6px; font-size: 18px; color: var(--peach); }
+.feat p { margin: 0; color: #d9cfe2; font-size: 15px; }
+@media (max-width: 880px) { .features { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .features { grid-template-columns: 1fr; } }
+
+/* phone-shaped screenshots: three across, or a row to swipe on a phone */
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px 20px; }
+.shots figure { margin: 0; }
+.shots img { width: 100%; height: auto; border-radius: 16px; }
+.shots figcaption { color: var(--mute); font-size: 14px; margin-top: 8px; text-align: center; }
+@media (max-width: 680px) {
+  .shots { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -22px; padding: 0 22px 10px; }
+  .shots figure { flex: 0 0 66%; scroll-snap-align: center; }
+}
+
+.steps { counter-reset: s; list-style: none; padding: 0; display: grid; gap: 12px; }
+.steps li { counter-increment: s; padding: 16px 18px 16px 62px; position: relative; }
+.steps li::before {
+  content: counter(s); position: absolute; left: 18px; top: 14px; width: 30px; height: 30px; background: var(--sun); color: var(--ink);
+  font-weight: 800; display: grid; place-items: center; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.support { padding: 22px 24px 26px; display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+
+/* text pages, release cards, wiki */
+.prose-page { padding-top: 44px; }
+.prose-page > h1, .prose h1 { font-size: 36px; margin: 0 0 18px; }
+.prose h2 { font-size: 24px; margin: 38px 0 10px; color: var(--peach); }
+.prose h3 { font-size: 18px; margin: 26px 0 8px; }
+.prose code { background: var(--plum); border-radius: 5px; padding: 1px 6px; font-size: .9em; }
+.prose pre { background: #14111f; border-radius: 12px; padding: 14px 16px; overflow-x: auto; }
+.prose pre code { background: none; padding: 0; }
+.prose table { border-collapse: collapse; width: 100%; font-size: 15px; display: block; overflow-x: auto; }
+.prose th { color: var(--peach); font-size: 14px; }
+.prose th, .prose td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+.prose .headerlink { opacity: 0; margin-left: 6px; color: var(--mute); }
+.prose h2:hover .headerlink, .prose h3:hover .headerlink { opacity: 1; }
+.release-card { padding: 18px 22px; margin: 14px 0; }
+.release-card summary { display: flex; justify-content: space-between; cursor: pointer; }
+.release-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.release-head h2 { margin: 0; }
+.wiki { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 44px; padding-top: 40px; }
+.wiki-nav { position: sticky; top: 86px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
+.wiki-nav .eyebrow { margin-left: 12px; }
+.wiki-nav a { color: var(--mute); padding: 6px 12px; font-size: 15px; font-weight: 600; border-radius: 9px; }
+.wiki-nav a:hover { color: var(--cream); text-decoration: none; }
+.wiki-nav a[aria-current] { color: var(--ink); background: var(--sun); }
+.edit { margin-top: 40px; font-size: 14px; }
+@media (max-width: 800px) {
+  .wiki { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 16px; }
+  .wiki-nav { position: static; flex-direction: row; overflow-x: auto; margin: 0 -22px; padding: 0 22px 8px; }
+  .wiki-nav .eyebrow { display: none; }
+  .wiki-nav a { white-space: nowrap; }
+}

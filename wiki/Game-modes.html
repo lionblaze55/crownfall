@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game modes · Crownfall wiki</title>
+<meta name="description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta name="theme-color" content="#1b1830">
+<meta property="og:title" content="Game modes · Crownfall wiki">
+<meta property="og:description" content="A free, open-source lane battler for Android and the browser: 34 cards, a 30-stage campaign with a story, and battles with friends by room code or on the same Wi-Fi.">
+<meta property="og:image" content="https://lionblaze55.github.io/crownfall/assets/shots/card.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Crownfall</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../play/index.html">Play</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/crownfall" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="How-to-play.html">How to play</a>
+<a href="Cards.html">Cards</a>
+<a href="Store.html">Store and crowns</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Game-modes.html" aria-current="page">Game modes</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Modding.html">Changing the game</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="game-modes">Game modes<a class="headerlink" href="#game-modes" title="Permanent link">#</a></h1>
+<p>Besides the <a href="Campaign.html">campaign</a>, skirmishes, custom battles and <a href="Multiplayer.html">battles with a friend</a> there are three
+other ways to play.</p>
+<h2 id="draft">Draft<a class="headerlink" href="#draft" title="Permanent link">#</a></h2>
+<p>Pick <strong>Draft</strong> under Decks in a custom battle or the rules for a friend. 18 cards are laid out and you take turns until
+both of you have eight. Whoever goes first gets one pick, then it's two each, so going first is no advantage. You have 20
+seconds per pick; if time runs out, a card is taken for you.</p>
+<p>Any card can turn up, including ones you haven't unlocked.</p>
+<h2 id="gauntlet">Gauntlet<a class="headerlink" href="#gauntlet" title="Permanent link">#</a></h2>
+<p>You start with a plain deck of common cards and fight one bot after another, each tougher than the last. After every win
+you choose one of three rewards: a new card, which replaces one of yours, or a perk that lasts for the whole run. One loss
+ends it. The run is saved between battles, so you can stop and carry on later. Forfeiting a battle counts as
+a loss.</p>
+<!-- perks -->
+
+<table>
+<thead>
+<tr>
+<th>Perk</th>
+<th>What it does</th>
+<th>How often</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Extra Hands</strong></td>
+<td>Cards with two to five troops bring one more. Scamps come in fours.</td>
+<td>once</td>
+</tr>
+<tr>
+<td><strong>Thick Hides</strong></td>
+<td>Your troops and buildings have 8% more health.</td>
+<td>up to 4 times</td>
+</tr>
+<tr>
+<td><strong>Whetstones</strong></td>
+<td>Your troops and buildings do 8% more damage.</td>
+<td>up to 4 times</td>
+</tr>
+<tr>
+<td><strong>Strong Walls</strong></td>
+<td>Your towers and castle have 15% more health.</td>
+<td>up to 3 times</td>
+</tr>
+<tr>
+<td><strong>Deep Well</strong></td>
+<td>Your mana fills 7% faster.</td>
+<td>up to 3 times</td>
+</tr>
+<tr>
+<td><strong>Early Start</strong></td>
+<td>Begin each battle with 2 more mana.</td>
+<td>up to 2 times</td>
+</tr>
+<tr>
+<td><strong>Running Start</strong></td>
+<td>Troops move and attack a third faster for their first 3 seconds.</td>
+<td>up to 2 times</td>
+</tr>
+<tr>
+<td><strong>Hot Embers</strong></td>
+<td>Your damage spells do 20% more.</td>
+<td>up to 2 times</td>
+</tr>
+<tr>
+<td><strong>Salvage</strong></td>
+<td>Knocking down a tower gives you 4 mana.</td>
+<td>once</td>
+</tr>
+<tr>
+<td><strong>Second Wind</strong></td>
+<td>Begin each battle with a comeback power to pick.</td>
+<td>once</td>
+</tr>
+</tbody>
+</table>
+<!-- end -->
+
+<h2 id="boss-fights">Boss fights<a class="headerlink" href="#boss-fights" title="Permanent link">#</a></h2>
+<p>Two players hold one castle against a giant, with four minutes to bring it down. Both of you have your own deck and mana.
+The boss has helpers that a bot sends in, and it changes its behaviour at two thirds and one third of its health. You get
+one crown for winning and one more for each side tower that's still standing.</p>
+<p>From the main menu you fight beside a bot. To play with a friend, choose <strong>Boss fight together</strong> at the top of <strong>Battle a
+friend</strong>.</p>
+<!-- bosses -->
+
+<table>
+<thead>
+<tr>
+<th>Boss</th>
+<th>Health</th>
+<th>What to expect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Gravemaw</strong></td>
+<td>40000</td>
+<td>Raises skeletons and drops headstones. Bring something that clears crowds.</td>
+</tr>
+<tr>
+<td><strong>Cinderhulk</strong></td>
+<td>34000</td>
+<td>Rains fire on whatever stands still. Keep your troops spread out.</td>
+</tr>
+<tr>
+<td><strong>Rimeheart</strong></td>
+<td>52000</td>
+<td>Freezes your towers, then walks right past them. The toughest of the three.</td>
+</tr>
+</tbody>
+</table>
+<!-- end -->
+
+<p>Bosses can't be frozen, stunned or pushed for long, and they wade through the river. Troops that only attack buildings do
+go for them.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/crownfall/edit/main/docs/Game-modes.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Crownfall is free software under the <a href="https://github.com/lionblaze55/crownfall/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/crownfall">Source</a> · <a href="https://github.com/lionblaze55/crownfall/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>
