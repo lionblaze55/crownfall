@@ -2283,6 +2283,40 @@ const A3 = (() => {
     G3.bill(p[0], p[1], p[2], 1.1, '#ff8a2a', 0.4, 0, 0, 0, 1, 1);
     po();
   }
+  // A straw man on a pole, with a target on his chest.
+  function dummy(Tm, st) {
+    const w = Math.sin(st.t * 1.7 + st.seed) * 0.03;
+    P('cyl', '#8a5a34', 0, 0.06, 0, 0.3, 0.06, 0.3);
+    P('cyl', '#7a4a2a', 0, 0.4, 0, 0.06, 0.4, 0.06);
+    pu();
+    T(0, 0.55, 0);
+    RZ(w);
+    P('cyl', '#8a5a34', 0, 0.42, -0.02, 0.05, 0.05, 0.05);
+    pu();
+    T(0, 0.4, 0);
+    RZ(Math.PI / 2);
+    P('cyl', '#8a5a34', 0, 0, 0, 0.05, 0.6, 0.05);
+    po();
+    P('tbox', '#e0b450', 0, 0.25, 0, 0.3, 0.34, 0.22);
+    P('cube', '#a8743a', 0, 0.04, 0, 0.27, 0.035, 0.2);
+    for (const s of [-1, 1]) {
+      P('box', '#e0b450', s * 0.46, 0.4, 0, 0.16, 0.1, 0.1);
+      P('pyr', '#f0cc70', s * 0.64, 0.4, 0, 0.07, 0.12, 0.07);
+    }
+    pu();
+    T(0, 0.28, 0.2);
+    RX(Math.PI / 2);
+    P('oct', '#fff4e3', 0, 0, 0, 0.2, 0.025, 0.2);
+    P('oct', '#e8604c', 0, 0.02, 0, 0.14, 0.025, 0.14);
+    P('oct', '#fff4e3', 0, 0.04, 0, 0.07, 0.025, 0.07);
+    po();
+    P('box', '#d8b48a', 0, 0.8, 0, 0.19, 0.2, 0.18);
+    for (const s of [-1, 1]) P('cube', '#3a2a20', s * 0.07, 0.83, 0.18, 0.028, 0.035, 0.012, undefined, 0, 0);
+    P('cube', '#3a2a20', 0, 0.71, 0.18, 0.07, 0.014, 0.012, undefined, 0, 0);
+    P('cyl', Tm.main, 0, 0.97, 0, 0.3, 0.025, 0.3);
+    P('cone', Tm.main, 0, 1.13, 0, 0.17, 0.16, 0.17);
+    po();
+  }
   // Its egg, in a nest of embers. st.heat 0..1 is how close it is to hatching.
   function egg(Tm, st) {
     const h = st.heat || 0,
@@ -2384,6 +2418,9 @@ const A3 = (() => {
         break;
       case 'phoenix':
         phoenix(Tm, st);
+        break;
+      case 'dummy':
+        dummy(Tm, st);
         break;
       case 'egg':
         egg(Tm, st);

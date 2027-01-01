@@ -17,6 +17,7 @@ ORDER = [
     "art.js", "paint.js", "gl.js", "art3d.js", "render.js",     # graphics
     "audio.js", "net.js", "account.js", "save.js", "game.js",   # sound, multiplayer, saves, battle
     "updates.js", "chest.js", "ui.js", "modes.js", "store.js",  # menus
+    "learn.js",                                                 # the training camp
     "lobby.js", "trade.js",                                     # playing with a friend
 ]
 

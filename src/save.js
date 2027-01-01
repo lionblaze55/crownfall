@@ -23,6 +23,7 @@ const Save = {
       deckSel: 0,
       stars: {}, // towers taken per campaign stage, at best
       beaten: 0,
+      learn: [], // lessons of the training camp that are done, by id
       wins: 0,
       run: null, // the Gauntlet run under way, see modes.js
       runBest: 0,
@@ -72,6 +73,7 @@ const Save = {
     d.decks = Array.from({ length: DECK_SLOTS }, (_, i) => fix(decks[i] || DEFAULT_DECK));
     d.deckSel = d.deckSel >= 0 && d.deckSel < DECK_SLOTS ? Math.floor(d.deckSel) : 0;
     d.deck = d.decks[d.deckSel];
+    if (!Array.isArray(d.learn)) d.learn = [];
     Eco.turnWeek(d, new Date());
   },
   // Back to the start with a new account. The name and the settings stay.

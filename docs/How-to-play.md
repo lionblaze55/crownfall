@@ -1,7 +1,17 @@
 # How to play
 
-The first campaign stage is a tutorial: Pip the Squire waits while you try a troop, a defence and a spell, then fights
-back. You can skip it.
+## Training camp
+
+Open **Campaign**, then **Training Camp** at the top of the list. There are eight short lessons with Pell the crow, and you
+do everything yourself: play cards, spend mana, take a tower, attack, defend, aim spells, pick the right card for what's
+coming, and put a deck together. If something goes wrong, you get a hint and another try.
+
+Each lesson pays 15 crowns the first time, and finishing all eight gives a Squire’s Crate. You can leave a lesson with the
+menu button and play any of them again. **Free practice**, below the lessons, is a battle with your own deck against an
+opponent who never plays a card.
+
+In the first three chapters of the campaign Pell also gives tips during the battle, for example when your mana is full or
+when you hold a card that beats what's coming. **Settings** has a switch for that.
 
 ## Winning
 

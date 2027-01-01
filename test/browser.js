@@ -46,7 +46,7 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     await until(p, () => window.UI && document.querySelector('#scr-title.on'));
     return p;
   }
-  // ONLY=decks,tutorial node test/browser.js runs just those parts.
+  // ONLY=decks,training node test/browser.js runs just those parts.
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
   const part = async (name, fn) => {
     if (only && !only.includes(name)) return;
@@ -83,29 +83,114 @@ const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, 
     await p.context().close();
   });
 
-  await part('tutorial', async () => {
-    const p = await open('tutorial');
+  // Plays a card in a lesson the way a player would. slot: in the hand; x, y: on the field.
+  async function playAt(p, slot, x, y, tap) {
+    const [ax, ay, bx, by] = await p.evaluate(
+      ([s, x, y]) => {
+        const r = R.L.cards[s],
+          q = R.project(x, y, 0),
+          lift = CARDS[Battle.S.players[0].hand[s]].type === 'spell' ? 0 : R.S * 1.1; // troops land above the finger
+        return [r.x + r.w / 2, r.y + r.h / 2, q[0], q[1] + lift];
+      },
+      [slot, x, y],
+    );
+    if (tap) {
+      await p.mouse.click(ax, ay);
+      const [tx, ty] = await p.evaluate(([x, y]) => R.project(x, y, 0), [x, y]);
+      return p.mouse.click(tx, ty);
+    }
+    await p.mouse.move(ax, ay);
+    await p.mouse.down();
+    await p.mouse.move((ax + bx) / 2, (ay + by) / 2, { steps: 3 });
+    await p.mouse.move(bx, by, { steps: 3 });
+    await p.mouse.up();
+  }
+  const asks = (p, card) => until(p, c => Learn.asked && Learn.asked.card === c, card);
+  const spoken = (p, text) => until(p, t => (document.querySelector('#tut.on')?.innerText || '').includes(t), text);
+
+  await part('training', async () => {
+    const p = await open('training', { fresh: true });
+    await p.click('#ntLearn');
+    await asks(p, 'knight');
+    const t0 = await p.evaluate(() => Battle.S.tick);
+    await sleep(600);
+    check((await p.evaluate(() => Battle.S.tick)) === t0, 'training: a new player can start right away, and time waits for them');
+    await p.screenshot({ path: path.join(OUT, 'training.png') });
+    await playAt(p, 0, 3.5, 21);
+    await spoken(p, 'on the circle');
+    check(await p.evaluate(() => !Battle.S.players[0].spent), 'training: the wrong spot gets a hint and keeps the card');
+    await playAt(p, 0, 9, 23.5);
+    await asks(p, 'goblins');
+    await playAt(p, 0, 3.5, 21.5);
+    await spoken(p, 'without dragging');
+    await playAt(p, 0, 3.5, 21.5, true);
+    await asks(p, 'archers');
+    await playAt(p, 0, 14.5, 22.5);
+    await until(p, () => document.querySelector('#lnNext'));
+    let d = await p.evaluate(() => Save.d);
+    check(d.learn.join() === 'cards' && d.crowns === 15, 'training: playing cards by dragging and tapping finishes the lesson');
+    await p.click('#lnNext');
+    await asks(p, 'giant');
+    await p.evaluate(() => __back());
+    await p.click('#lpNo');
+    check(
+      (await p.evaluate(() => !Battle.active() && !Learn.active && !document.querySelector('#tut.on'))) &&
+        (await p.isVisible('#scr-learn')),
+      'training: Back offers to leave a lesson',
+    );
+    await p.evaluate(() => void Learn.start(3));
+    await until(p, () => Battle.S && Battle.S.players[0].hand[0] === 'archers');
+    await playAt(p, 0, 4.5, 20);
+    await p.locator('#tut button', { hasText: 'Try again' }).click();
+    check(await p.evaluate(() => Learn.active), 'training: losing a lesson’s battle lets you try again');
+    await p.evaluate(() => (Learn.stop(), void Learn.start(6)));
+    await asks(p, 'archers');
+    await playAt(p, await p.evaluate(() => Battle.S.players[0].hand.indexOf('knight')), 5, 19.5);
+    await spoken(p, 'they fly');
+    check(true, 'training: the wrong card gets an explanation');
+    await p.evaluate(() => {
+      Learn.stop();
+      Save.d.learn = Learn.ids().slice(0, 7);
+      void Learn.start(7);
+    });
+    await p.click('#stFree');
+    await p.click('#ubSkip');
+    await p.locator('#ubAll button', { hasText: 'Done' }).click();
+    await p.locator('#tut button', { hasText: 'Next' }).click();
+    await p.locator('#coll .card:not(.locked):not(.indeck)').first().click();
+    await p.locator('#deck8 .card').nth(2).click();
+    await p.locator('#tut button', { hasText: 'Put it back' }).click();
+    await until(p, () => document.querySelector('#lnNext'));
+    d = await p.evaluate(() => Save.d);
+    check(
+      d.learn.length === 8 && d.crowns === 30 && d.chests.some(c => c.from === 'learn') && d.deck[2] === 'goblins',
+      'training: the last lesson opens a chest, swaps a card and back, and pays a crate',
+    );
+    await p.context().close();
+  });
+
+  await part('tips', async () => {
+    const p = await open('tips');
     await p.click('#bCampaign');
     await p.locator('.stage').nth(1).click();
+    check(await p.isVisible('#mLearn'), 'tips: the first battle mentions the training camp');
     await p.click('#mGo');
     while (!(await p.evaluate(() => Battle.active()))) {
       await p.click('#stSkip').catch(() => {});
       await sleep(200);
     }
-    await until(p, () => document.querySelector('#tut.on'));
-    check(await p.evaluate(() => Battle.paused), 'tutorial: the first stage opens with a panel and waits');
-    for (let i = 0; i < 3; i++) await p.click('#tutNext');
-    const asks = await p.evaluate(() => UI.tut.step === 3 && !Battle.paused && document.querySelector('#tutHand.on') !== null);
-    check(asks, 'tutorial: it asks for a card to be played');
-    await p.evaluate(() => Battle.ff(200));
-    check(await p.evaluate(() => Battle.S.players[1].spent === 0), 'tutorial: the opponent waits meanwhile');
-    await p.screenshot({ path: path.join(OUT, 'tutorial.png') });
-    await p.click('#tutSkip');
+    await p.evaluate(() => {
+      Battle.ff(80);
+      Battle.S.players[0].hand[1] = 'archers';
+      Battle.S.players[0].e = 500;
+      Sim.place(Battle.S, 1, 'bats', 4, 14);
+    });
+    await spoken(p, 'They fly');
+    check(true, 'tips: Pell names a card that helps');
     await p.evaluate(() => Battle.ff(1500));
-    check(
-      await p.evaluate(() => Battle.S.players[1].spent > 0 && !document.querySelector('#tut.on')),
-      'tutorial: afterwards the opponent fights back',
-    );
+    check(await p.evaluate(() => Battle.S.players[1].spent > 0), 'tips: Pip plays from the start');
+    await p.evaluate(() => Battle.forfeit());
+    await until(p, () => !Coach.on && !document.querySelector('#tut.on'));
     await p.context().close();
   });
 

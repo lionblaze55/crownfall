@@ -121,6 +121,7 @@ const UI = (() => {
       Store.greet();
     }
     if (id === 'campaign') buildCampaign();
+    if (id === 'learn') Learn.build();
     if (id === 'deck') buildDeck();
     if (id === 'store') Store.build();
     if (id === 'friend') Lobby.buildFriend();
@@ -588,10 +589,10 @@ const UI = (() => {
     const tr = document.createElement('div');
     tr.className = 'stage';
     tr.style.animationDelay = '0s';
-    tr.innerHTML = `<div class="av train"><svg viewBox="0 0 60 60" style="width:52px;height:52px"><polygon points="30,4 53,17 53,43 30,56 7,43 7,17" fill="#e8604c"/><polygon points="30,14 44,22 44,38 30,46 16,38 16,22" fill="#fff4e3"/><polygon points="30,23 37,27 37,33 30,37 23,33 23,27" fill="#e8604c"/></svg></div><div class="info"><div class="nm">Training Camp</div><div class="ar">Practice vs a straw dummy</div></div>`;
+    tr.innerHTML = `<div class="av train"><svg viewBox="0 0 60 60" style="width:52px;height:52px"><polygon points="30,4 53,17 53,43 30,56 7,43 7,17" fill="#e8604c"/><polygon points="30,14 44,22 44,38 30,46 16,38 16,22" fill="#fff4e3"/><polygon points="30,23 37,27 37,33 30,37 23,33 23,27" fill="#e8604c"/></svg></div><div class="info"><div class="nm">Training Camp</div><div class="ar">${Save.d.learn.length} of ${Learn.LESSONS.length} lessons with Pell</div></div>`;
     tr.onclick = () => {
       Sound.play('click');
-      startAi(-1);
+      show('learn');
     };
     L.appendChild(tr);
     STAGES.forEach((st, i) => {
@@ -645,9 +646,10 @@ const UI = (() => {
     const box =
       modal(`<div style="display:flex;justify-content:center"><div id="mAv" style="width:110px;height:110px;border-radius:18px;overflow:hidden;border:4px solid #ffd34d"></div></div>
       <div class="lbl" style="margin:10px 0 0">${ACTS[(st.act || 1) - 1].title} · Chapter ${i + 1}</div>
-      <h3 class="ol">${st.name}</h3><div class="hint">${regionOf(st.theme).name} · ${st.title}${i === 0 ? ' · Tutorial' : ''}</div>${rulesHtml(st)}
+      <h3 class="ol">${st.name}</h3><div class="hint">${regionOf(st.theme).name} · ${st.title}</div>${rulesHtml(st)}
       <div class="q" style="font-style:italic;color:#ffe0dc;margin:8px 0">“${st.quote}”</div>
       ${first ? `<div class="prize"><span id="mRw"></span>First win: +${stagePay(i)} ${crownSvg()}${st.chest ? ' and a ' + CHESTS[st.chest].n : ''}</div>` : ''}
+      ${i === 0 && !Save.d.beaten && !Save.d.learn.length ? '<p class="hint">Never played before? Pell’s <a id="mLearn">training camp</a> takes a few minutes.</p>' : ''}
       <div class="row"><button class="btn red small" id="mNo">Back</button><button class="btn" id="mGo"><span class="shine"></span>Battle!</button></div>`);
     box.querySelector('#mAv').appendChild(Art.avatar(st.av, 220, 1));
     box.querySelector('#mAv canvas').style.width = '100%';
@@ -656,6 +658,12 @@ const UI = (() => {
       Sound.play('click');
       closeModal();
     };
+    if ($('mLearn'))
+      $('mLearn').onclick = () => {
+        Sound.play('click');
+        closeModal();
+        show('learn');
+      };
     box.querySelector('#mGo').onclick = () => {
       Sound.play('click');
       closeModal();
@@ -687,21 +695,21 @@ const UI = (() => {
         names: [Save.d.name, st.name],
         mods: [{ hp: 1, dmg: 1 }, st.mul],
         aiProf: Object.assign({}, st.ai, { taunts: st.taunts }),
-        passive: i <= 0,
+        passive: i < 0,
         theme: st.theme,
         oppAvatar: av,
         oppSub: st.title,
         rules: st.rules || null,
         len: st.len,
         feat: stageFeat(i),
-        onEv: i === 0 ? Tut.onEv : null,
+        onEv: evs => evs.some(e => e.e === 'play' && e.seat === 0) && Coach.played(),
         onEnd: r => {
-          Tut.stop();
+          Coach.stop();
           endScreen(r, { stage: i });
         },
       });
       enterBattle();
-      if (i === 0) Tut.start();
+      Coach.start(i);
     });
   }
   // Hides the menus and shows the battle.
@@ -1371,6 +1379,8 @@ ${won.length ? `<div class="reward"><div id="rwC"></div>${won.map(c => `<div cla
       };
     };
     if (s.story === undefined) s.story = 1;
+    if (s.tips === undefined) s.tips = 1;
+    tog('tTips', 'tips');
     if (s.upd === undefined) s.upd = 1;
     tog('tUpd', 'upd');
     refreshUpdates();
@@ -1502,169 +1512,9 @@ ${won.length ? `<div class="reward"><div id="rwC"></div>${won.map(c => `<div cla
     };
   }
 
-  // ---------- tutorial: the first campaign stage
-  // Pip stands still while a few panels explain the basics and wait for the player to try each thing, then he
-  // starts fighting back. Steps: say (the text), hold (pause until Next), ring/drag (what to point at),
-  // enter (runs when the step starts), on (an event that completes it), done (a check that completes it, given the
-  // seconds so far), wait (seconds after which it moves on anyway).
-  const Tut = (() => {
-    let i = -1,
-      since = 0,
-      seen = false,
-      iv = null,
-      fly = null;
-    const foes = () => Battle.S.ents.filter(e => e.owner === 1 && e.k === 'troop').length;
-    const handHas = type => Battle.S.players[0].hand.findIndex(c => CARDS[c].type === type);
-    const STEPS = [
-      {
-        say: 'Welcome to the Training Meadow! Your castle is at the bottom, with a tower guarding each of the two lanes.',
-        hold: true,
-      },
-      {
-        say: 'Pip’s towers and castle are at the top. Each tower you knock down is a crown. Knock down his castle and you win at once.',
-        hold: true,
-      },
-      { say: 'Mana fills up at the bottom of the screen. The number on a card is what it costs.', hold: true, ring: true },
-      {
-        say: 'Drag a troop from your hand onto your half of the field.',
-        drag: 'troop',
-        to: [3.5, 21],
-        on: ev => ev.e === 'deploy' && ev.p === 0,
-      },
-      {
-        say: 'Troops walk to the enemy by themselves and cross the river at the bridge. Play more cards as your mana comes back.',
-        done: secs => secs > 3 && Battle.S.ents.some(e => e.owner === 0 && e.k === 'troop' && e.y < RY0),
-        wait: 10,
-      },
-      {
-        say: 'Pip is sending Scamps down the left lane! Drop a troop in front of your tower to stop them.',
-        enter: () => Battle.foePlay('goblins', 3.5, 11),
-        done: secs => (seen = seen || foes() > 0) && foes() === 0 && secs > 2,
-        wait: 18,
-      },
-      {
-        say: 'Spells land anywhere, even on Pip’s side. Drag one onto one of his towers.',
-        // make sure there is a spell to try
-        enter() {
-          const P = Battle.S.players[0],
-            q = P.queue.findIndex(c => CARDS[c].type === 'spell');
-          if (handHas('spell') < 0 && q >= 0) [P.hand[3], P.queue[q]] = [P.queue[q], P.hand[3]];
-        },
-        drag: 'spell',
-        to: [3.5, 6.5],
-        on: ev => ev.e === 'cast' && ev.owner === 0,
-        wait: 20,
-      },
-      {
-        say: 'That’s everything. When the clock runs out, the side with more crowns wins. Pip fights back from here. Good luck!',
-        hold: true,
-        last: true,
-      },
-    ];
-    // Shows step n, or ends the tutorial after the last one.
-    function show(n) {
-      const st = STEPS[n],
-        box = $('tut');
-      if (!st || !Battle.S || Battle.S.over) return stop(true);
-      i = n;
-      since = performance.now();
-      seen = false;
-      if (st.enter) st.enter();
-      box.innerHTML = `<div class="tx">${st.say}</div><div class="row">${st.hold ? `<button class="btn small" id="tutNext">${st.last ? 'Fight!' : 'Next'}</button>` : ''}${st.last ? '' : '<button class="btn small ghost" id="tutSkip">Skip tutorial</button>'}</div>`;
-      // panels that pause the match sit mid-field; the others stay up out of the way
-      box.style.top = (st.hold ? Math.round(R.H * 0.34) : R.L.top + 30) + 'px';
-      box.classList.add('on');
-      if (st.hold)
-        $('tutNext').onclick = () => {
-          Sound.play('click');
-          show(i + 1);
-        };
-      if (!st.last)
-        $('tutSkip').onclick = () => {
-          Sound.play('click');
-          stop(true);
-        };
-      Battle.pause(!!st.hold);
-      mark(st);
-    }
-    // Points at the mana bar, or drags a ghost finger from a card to the field.
-    function mark(st) {
-      const ring = $('tutRing'),
-        hand = $('tutHand'),
-        L = R.L;
-      ring.classList.remove('on');
-      hand.classList.remove('on');
-      if (fly) fly.cancel();
-      fly = null;
-      if (st.ring) {
-        const x0 = L.elix.gx - L.elix.gr;
-        Object.assign(ring.style, {
-          left: x0 - 4 + 'px',
-          top: L.elix.y - 8 + 'px',
-          width: L.elix.x + L.elix.w - x0 + 12 + 'px',
-          height: L.elix.h + 16 + 'px',
-        });
-        ring.classList.add('on');
-      }
-      if (st.drag) {
-        const card = L.cards[Math.max(0, handHas(st.drag))],
-          to = R.project(st.to[0], st.to[1], 0);
-        const a = `translate(${card.x + card.w / 2}px,${card.y + card.h / 2}px)`,
-          b = `translate(${to[0]}px,${to[1]}px)`;
-        hand.classList.add('on');
-        fly = hand.animate(
-          [
-            { transform: a, opacity: 0 },
-            { transform: a, opacity: 1, offset: 0.15 },
-            { transform: b, opacity: 1, offset: 0.75 },
-            { transform: b, opacity: 0 },
-          ],
-          { duration: 2000, iterations: Infinity, easing: 'ease-in-out' },
-        );
-      }
-    }
-    // Hides the tutorial. fight: let Pip start playing.
-    function stop(fight) {
-      clearInterval(iv);
-      i = -1;
-      if (fly) fly.cancel();
-      for (const id of ['tut', 'tutRing', 'tutHand']) $(id).classList.remove('on');
-      if (fight === true && Battle.S && !Battle.S.over) {
-        Battle.pause(false);
-        Battle.setPassive(false);
-      }
-    }
-    // Checks a few times a second whether the current step is done.
-    function poll() {
-      const st = STEPS[i];
-      if (!st || st.hold || !Battle.S || Battle.paused) return;
-      const secs = (performance.now() - since) / 1000;
-      if ((st.done && st.done(secs)) || (st.wait && secs > st.wait)) show(i + 1);
-    }
-    return {
-      start() {
-        iv = setInterval(poll, 200);
-        show(0);
-      },
-      // Battle events: some steps wait for the player to do something.
-      onEv(evs) {
-        const st = STEPS[i];
-        if (!st || !st.on || !evs.some(st.on)) return;
-        const n = i + 1;
-        i = -1;
-        setTimeout(() => show(n), 700);
-      },
-      stop,
-      // Is the tutorial holding the match paused for a panel?
-      holding: () => !!(STEPS[i] && STEPS[i].hold),
-      get step() {
-        return i;
-      },
-    };
-  })();
-
   // ---------- pause & emotes
   function pause() {
+    if (Learn.active) return Learn.pause();
     // against the computer the match stops; against a friend it can't, so the menu just opens over it
     const net = Battle.mode !== 'ai';
     if (!net) Battle.pause(true);
@@ -1674,7 +1524,7 @@ ${won.length ? `<div class="reward"><div id="rwC"></div>${won.map(c => `<div cla
     box.querySelector('#pRes').onclick = () => {
       Sound.play('click');
       closeModal();
-      Battle.pause(Tut.holding());
+      Battle.pause(false);
     };
     // forfeiting takes two taps, so a slip of the finger doesn't end the match
     let sure = false;
@@ -1724,6 +1574,7 @@ ${won.length ? `<div class="reward"><div id="rwC"></div>${won.map(c => `<div cla
       if (Battle.paused) Battle.pause(false);
       return;
     }
+    if (Learn.active) return Learn.pause();
     if ($('end').classList.contains('on')) {
       const b = $('end').querySelector('#endBtns button:last-child');
       if (b) b.click();
@@ -1775,6 +1626,10 @@ ${won.length ? `<div class="reward"><div id="rwC"></div>${won.map(c => `<div cla
         show(home());
       };
     $('bCampaign').onclick = () => {
+      Sound.play('click');
+      show('campaign');
+    };
+    $('bLearnBack').onclick = () => {
       Sound.play('click');
       show('campaign');
     };
@@ -1929,7 +1784,8 @@ ${won.length ? `<div class="reward"><div id="rwC"></div>${won.map(c => `<div cla
     pause,
     show,
     refresh,
-    tut: Tut,
+    // Starts campaign stage i: with its dialog, or right away for -1, the practice without an opponent.
+    stage: i => (i < 0 ? startAi(i) : stageModal(i)),
     cheat,
     level,
     // for modes.js
@@ -1948,6 +1804,7 @@ ${won.length ? `<div class="reward"><div id="rwC"></div>${won.map(c => `<div cla
       DRAFT_OPTS,
       arenaOpts,
       enterBattle,
+      leaveBattle,
       endScreen,
       randomDeck,
       randomAv,

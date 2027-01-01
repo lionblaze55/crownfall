@@ -1,6 +1,7 @@
 # Campaign
 
-30 stages in three acts. The first one, against Pip the Squire, is a tutorial. Beating a stage opens the next one
+30 stages in three acts. The first one is against Pip the Squire, who is new at this too. If you are as well,
+start with the [training camp](How-to-play.md#training-camp) at the top of the list. Beating a stage opens the next one
 and pays [crowns](Store.md): a bonus the first time, on top of what every battle gives. Four of them also give a chest. You
 earn up to three stars per stage, one for each tower you take, and you can replay stages to improve them.
 

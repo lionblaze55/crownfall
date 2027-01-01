@@ -1681,8 +1681,17 @@ const Sim = (() => {
     return S;
   }
 
+  // Puts a card's units on the field without playing it, ready to go. Only for the training camp.
+  function place(S, p, uid, x, y) {
+    useLanes(S);
+    const us = spawnGroup(S, p, uid, x, y, 1);
+    for (const u of us) u.deploy = 0;
+    return us;
+  }
+
   return {
     create,
+    place,
     step,
     canDeploy,
     timeLeft,

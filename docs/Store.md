@@ -21,6 +21,8 @@ Every battle pays:
 - A match you give up in the first 45 seconds pays nothing.
 - The first win on each campaign stage gives a bonus, more for later stages. Four stages also give a chest.
 - Every new level gives 20.
+- Each lesson of the [training camp](How-to-play.md#training-camp) gives 15 the first time, and there's a Squire’s Crate
+  for finishing them all.
 
 **Daily crowns** are there once a day when you open the game. They go from 20 on the first day to 120 on the seventh, and
 stay at 120 for as long as you keep the streak. Miss a day and it starts over.

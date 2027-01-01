@@ -34,7 +34,7 @@ const REG_T = 180 * TICK, // normal time: 3 minutes
 const MATCH_LENGTHS = [60, 120, 180, 300, 480];
 // The one place the version is set. The Android build, the release workflow and the updater all read it.
 // Two players need the same version, because they run the same simulation.
-const VERSION = '1.12.0';
+const VERSION = '1.13.0';
 
 // prettier-ignore
 const RARE = {
@@ -124,6 +124,7 @@ const UNITS = Object.assign({}, CARDS, {
   brute: { n: 'Brute', type: 'troop', rar: 'common', hp: 636, dmg: 159, hs: 1.4, spd: 1.0, rng: 0.7, r: 0.45, mass: 5, tg: 'g', vis: 0.98, art: 'brutes', tags: ['melee'] },
   bat: { n: 'Bat', type: 'troop', rar: 'common', hp: 150, dmg: 80, hs: 1.1, spd: 2.0, rng: 1.2, r: 0.28, mass: 1, tg: 'ag', air: true, vis: 0.72, art: 'bats' },
   slaglet: { n: 'Slaglet', type: 'troop', rar: 'common', hp: 640, dmg: 110, hs: 1.4, spd: 1.0, rng: 0.7, r: 0.42, mass: 5, tg: 'b', pool: [1.3, 3, 80], fireproof: true, vis: 0.72, art: 'slagback', tags: ['melee'] },
+  dummy: { n: 'Straw Dummy', type: 'building', rar: 'common', hp: 620, r: 0.5, vis: 1.0, tags: ['building'] }, // in the training camp
   egg: { n: 'Phoenix Egg', type: 'building', rar: 'common', hp: 520, r: 0.45, hatch: 'phoenix', hatchT: 4, vis: 1.0, tags: ['building'] },
 });
 const CARD_IDS = Object.keys(CARDS);

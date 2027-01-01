@@ -24,7 +24,7 @@ room code or on the same Wi-Fi.
 - Multiplayer by room code over the internet, or on local Wi-Fi without internet, with a lobby where you can trade cards
   or give them away.
 - Skirmishes against random bots, and custom battles with your own match length, mana rate, starting mana and arena.
-- A tutorial in the first campaign stage.
+- A training camp with eight short, hands-on lessons, and tips in the first battles.
 - Five deck presets, with a shuffle button for when you can't decide.
 - 21 arenas with their own weather and sounds.
 - Updates itself from GitHub releases, if you want it to.

@@ -27,7 +27,8 @@ src/                the game
   lobby.js          rooms, the lobby, starting matches with a friend
   trade.js          trade offers
   modes.js          draft, Gauntlet, boss fights and the comeback buttons
-  ui.js             menus, levels, story scenes, the tutorial, start-up
+  ui.js             menus, levels, story scenes, start-up
+  learn.js          the training camp, and the tips in the first battles
 app/                the Android app
   MainActivity.kt   the screen with the game in it
   LanBridge.kt      sockets for local Wi-Fi games

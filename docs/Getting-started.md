@@ -18,8 +18,8 @@ browser. To move it to the app or another device, see [Your account](Store.md#yo
 
 ## Your first battle
 
-Tap **Campaign**, then the first stage. If you'd rather try things out first, **Training Camp** at the top of the list
-is an opponent that never plays a card.
+When you start for the first time, the game offers to teach you. That's the **Training Camp**: eight short lessons, also
+at the top of the **Campaign** list. Or go straight to the first stage and learn as you play.
 
 - Drag a card from your hand onto your half of the field. Or tap the card, then tap the field.
 - Every card costs mana, shown in its corner. The bar at the bottom fills by one every 2.8 seconds, up to ten.

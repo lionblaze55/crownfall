@@ -1330,6 +1330,15 @@ const R = (() => {
       }
     }
     embers(G, dt);
+    for (const s of ui.spots || []) {
+      c.fillStyle = 'rgba(255,211,77,0.35)';
+      c.strokeStyle = '#fff0b0';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(X(s.x), Y(s.y), s.r * S * (1 + 0.06 * Math.sin(time * 5)), 0, TAU);
+      c.fill();
+      c.stroke();
+    }
     if (ui.drag && ui.drag.overArena && ui.drag.def.type !== 'spell' && !ui.drag.def.anywhere) zoneOverlay(G);
     field2d(G);
     // ruins
@@ -2562,44 +2571,53 @@ const R = (() => {
     c.fillStyle = UI.mute;
     c.textAlign = 'left';
     c.fillText((ui.oppSub || '').toUpperCase(), nx, L.top * 0.74);
-    // timer
-    const tl = Sim.timeLeft(G),
-      m = Math.floor(tl / 60),
-      s = Math.floor(tl % 60);
-    const tw = Math.round(L.top * 1.9),
-      tx = W - tw - 8;
-    c.fillStyle = G.ot ? UI.coral : UI.plum;
-    c.beginPath();
-    c.moveTo(tx + 8, 6);
-    c.lineTo(tx + tw, 6);
-    c.lineTo(tx + tw - 8, L.top - 6);
-    c.lineTo(tx, L.top - 6);
-    c.closePath();
-    c.fill();
-    c.font = `700 ${Math.round(fs * 0.55)}px ${HFONT}`;
-    c.fillStyle = UI.peach;
-    c.textAlign = 'center';
-    const ph = Sim.phase(G);
-    c.fillText(
-      G.ot ? 'OVERTIME' : ph ? (ph === 2 ? 'NIGHT' : 'DAY') : 'TIME LEFT',
-      tx + tw / 2 + (ph && !G.ot ? 6 : 0),
-      L.top * 0.3,
-    );
-    if (ph && !G.ot) sunMoon(tx + tw / 2 - fs * 0.95, L.top * 0.28, Math.max(3.5, fs * 0.24), ph === 2);
-    const warn = tl <= 10 && Math.floor(time * 2) % 2 === 0;
-    txt(m + ':' + (s < 10 ? '0' : '') + s, tx + tw / 2, L.top * 0.66, Math.round(fs * 1.1), warn ? UI.coral : UI.cream, 'center');
-    const rate = Sim.manaRate(G);
-    const erate = (G.erate || 1) * rate;
-    if (erate !== 1) {
-      const bx = tx - 30;
-      c.fillStyle = UI.elix;
-      hexPath(bx, L.top / 2, 14, false);
+    if (!ui.lesson) {
+      // timer
+      const tl = Sim.timeLeft(G),
+        m = Math.floor(tl / 60),
+        s = Math.floor(tl % 60);
+      const tw = Math.round(L.top * 1.9),
+        tx = W - tw - 8;
+      c.fillStyle = G.ot ? UI.coral : UI.plum;
+      c.beginPath();
+      c.moveTo(tx + 8, 6);
+      c.lineTo(tx + tw, 6);
+      c.lineTo(tx + tw - 8, L.top - 6);
+      c.lineTo(tx, L.top - 6);
+      c.closePath();
       c.fill();
-      c.font = `900 ${Math.round(fs * 0.8)}px ${HFONT}`;
+      c.font = `700 ${Math.round(fs * 0.55)}px ${HFONT}`;
+      c.fillStyle = UI.peach;
       c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillStyle = UI.ink;
-      c.fillText('×' + Math.round(erate * 10) / 10, bx, L.top / 2 + 1);
+      const ph = Sim.phase(G);
+      c.fillText(
+        G.ot ? 'OVERTIME' : ph ? (ph === 2 ? 'NIGHT' : 'DAY') : 'TIME LEFT',
+        tx + tw / 2 + (ph && !G.ot ? 6 : 0),
+        L.top * 0.3,
+      );
+      if (ph && !G.ot) sunMoon(tx + tw / 2 - fs * 0.95, L.top * 0.28, Math.max(3.5, fs * 0.24), ph === 2);
+      const warn = tl <= 10 && Math.floor(time * 2) % 2 === 0;
+      txt(
+        m + ':' + (s < 10 ? '0' : '') + s,
+        tx + tw / 2,
+        L.top * 0.66,
+        Math.round(fs * 1.1),
+        warn ? UI.coral : UI.cream,
+        'center',
+      );
+      const rate = Sim.manaRate(G);
+      const erate = (G.erate || 1) * rate;
+      if (erate !== 1) {
+        const bx = tx - 30;
+        c.fillStyle = UI.elix;
+        hexPath(bx, L.top / 2, 14, false);
+        c.fill();
+        c.font = `900 ${Math.round(fs * 0.8)}px ${HFONT}`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillStyle = UI.ink;
+        c.fillText('×' + Math.round(erate * 10) / 10, bx, L.top / 2 + 1);
+      }
     }
     if (ui.netInfo) {
       c.font = `700 11px ${HFONT}`;
@@ -2889,8 +2907,8 @@ const R = (() => {
     c.font = `800 10px ${HFONT}`;
     c.fillStyle = UI.mute;
     c.textAlign = 'center';
-    c.fillText('NEXT', nx.x + nx.w / 2, nx.y - 8);
-    drawCard(P.queue[0], nx.x, nx.y, nx.w, nx.h, { cost: true });
+    if (P.queue[0]) c.fillText('NEXT', nx.x + nx.w / 2, nx.y - 8);
+    if (P.queue[0]) drawCard(P.queue[0], nx.x, nx.y, nx.w, nx.h, { cost: true });
     const el = P.e / EU - (ui.pendingCost || 0);
     for (let i = 0; i < 4; i++) {
       const id = P.hand[i],
@@ -2915,6 +2933,7 @@ const R = (() => {
       if (ui.sel === i) y -= 10;
       if (ui.drag && ui.drag.slot === i && ui.drag.overArena) continue;
       const d = CARDS[id];
+      if (!d) continue; // an empty slot, in the training camp
       const dim = el + 1e-9 >= d.cost ? 0 : Math.max(0.001, 1 - Math.max(0, el) / d.cost);
       const pending = ui.pending && ui.pending.indexOf(id) >= 0;
       if (ui.drag && ui.drag.slot === i && !ui.drag.overArena) {
@@ -4251,6 +4270,20 @@ const R = (() => {
       G3.bill(q.x, 0.075, q.y, k * 1.7, '#ff6a20', 0.3 + 0.06 * Math.sin(time * 4 + s), 0, 1, 0, 1, 1);
     }
   }
+  // The circles a lesson asks for a card in, with an arrow bobbing over each.
+  function spots3d(spots) {
+    for (const s of spots || []) {
+      const k = s.r * (1 + 0.06 * Math.sin(time * 5));
+      G3.bill(s.x, 0.07, s.y, k, '#f2802a', 0.45, 2, 1);
+      G3.bill(s.x, 0.08, s.y, k * 1.15, '#c8401a', 1, 1, 1);
+      G3.bill(s.x, 0.09, s.y, k * 0.8, '#fff4e3', 1, 1, 1);
+      G3.push();
+      G3.tr(s.x, 1.5 + 0.25 * Math.sin(time * 5), s.y);
+      G3.ry(time * 2);
+      G3.part('pyr', '#f2802a', 0, 0, 0, 0.36, -0.55, 0.36, undefined, 0.5);
+      G3.pop();
+    }
+  }
   // Tints the tiles where you can't deploy.
   function zone3d(G) {
     for (let j = 0; j < AH; j++)
@@ -4332,6 +4365,7 @@ const R = (() => {
     embers(G, dt);
     bridges3d(G);
     field3d(G, dt, night);
+    spots3d(ui.spots);
     if (ui.drag && ui.drag.overArena && ui.drag.def.type !== 'spell' && !ui.drag.def.anywhere) zone3d(G);
     for (const r of G.ruins) {
       G3.push();

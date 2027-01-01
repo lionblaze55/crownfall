@@ -49,7 +49,7 @@ const Store = (() => {
         more = d.chests.length - 1,
         p = panel(
           B,
-          `<div class="pic"></div><div><b>${CHESTS[kind].n}</b><div class="hint">${{ start: 'A gift to get you started.', week: 'For finishing the weekly challenges.' }[from] || 'You won this in the campaign.'}${more ? ` ${more} more after this.` : ''}</div></div><button class="btn small" id="stFree">Open</button>`,
+          `<div class="pic"></div><div><b>${CHESTS[kind].n}</b><div class="hint">${{ start: 'A gift to get you started.', week: 'For finishing the weekly challenges.', learn: 'For finishing the training.' }[from] || 'You won this in the campaign.'}${more ? ` ${more} more after this.` : ''}</div></div><button class="btn small" id="stFree">Open</button>`,
           'won',
         );
       p.querySelector('.pic').appendChild(Chests.picture(kind, 74));
@@ -214,12 +214,12 @@ const Store = (() => {
         ],
         welcome: [
           'Welcome to Crownfall',
-          `Here are ${d.chests.length} chests to get you started. Everything in them is new to you.`,
+          `Here are ${d.chests.length} chests to get you started. New to the game? Pell the crow will teach you, a few minutes at a time.`,
         ],
       }[d.notice] || ['', ''];
       const first = d.notice === 'welcome';
       const box = UI.modal(
-        `<h3 class="ol">${title}</h3>${first ? '<div class="gifts"></div>' : ''}<p style="line-height:1.5;font-size:15px">${text}</p><div class="row">${first ? '<button class="btn small ghost" id="ntLater">Later</button>' : ''}<button class="btn small" id="ntOk">${first ? 'Open them' : 'OK'}</button></div>`,
+        `<h3 class="ol">${title}</h3>${first ? '<div class="gifts"></div>' : ''}<p style="line-height:1.5;font-size:15px">${text}</p><div class="row">${first ? '<button class="btn" id="ntLearn">Teach me</button>' : ''}<button class="btn small${first ? ' blue' : ''}" id="ntOk">${first ? 'Open the chests' : 'OK'}</button>${first ? '<button class="btn small ghost" id="ntLater">Later</button>' : ''}</div>`,
       );
       if (first) for (const c of d.chests) box.querySelector('.gifts').appendChild(Chests.picture(c.kind, 92));
       const next = open => () => {
@@ -227,11 +227,13 @@ const Store = (() => {
         d.notice = !first && d.chests.some(c => c.from === 'start') ? 'welcome' : '';
         Save.save();
         UI.closeModal();
-        if (first && open) openLast(d.chests.length, () => UI.show('title'));
+        if (open === 'learn') Learn.start(0);
+        else if (first && open) openLast(d.chests.length, () => UI.show('title'));
         else greet();
       };
       box.querySelector('#ntOk').onclick = click(next(true));
       if (first) box.querySelector('#ntLater').onclick = click(next(false));
+      if (first) box.querySelector('#ntLearn').onclick = click(next('learn'));
       return;
     }
     const due = Eco.daily(d, new Date());
@@ -295,7 +297,8 @@ const Store = (() => {
       const { set, custom, netRules } = Save.d;
       // claimed now, and in any case after whoever had it before, even if the clocks disagree
       got.acct.since = Math.max(Date.now(), got.acct.since + 1);
-      Save.use({ ...got, set, custom, ...(netRules ? { netRules } : {}) });
+      // the code doesn't say which lessons are done; whoever has played has no need of them, or of their crowns
+      Save.use({ ...got, learn: got.xp || got.beaten ? Learn.ids() : [], set, custom, ...(netRules ? { netRules } : {}) });
       Save.save();
       const done = UI.modal(
         `<h3 class="ol">Welcome, ${UI.esc(Save.d.name)}</h3><p>Your account is on this device now.</p><div class="status" id="acSt"></div><div class="row"><button class="btn small" id="acOk">OK</button></div>`,

@@ -25,7 +25,8 @@ const Battle = (() => {
     ai2 = null, // plays our side too, for tests
     conn = null,
     acc = 0, // real time not simulated yet
-    paused = false;
+    paused = false,
+    still = false; // standing still until we play a card, in the training camp
   let theme = 'meadow',
     opts = null,
     onEnd = null,
@@ -69,10 +70,12 @@ const Battle = (() => {
     netWarn: false,
     shake: true,
     noHud: false,
+    lesson: false, // no clock and no crown count
+    spots: [], // circles on the field to put a card in: { x, y, r }
   };
   let demo = null,
     auto = null,
-    extra = []; // commands the tutorial plays for the opponent
+    lesson = false; // is this a lesson of the training camp?
 
   // Starts a battle. o.mode is 'ai' or 'net'; o.me is the side this player controls; o.onEnd gets the result. The other
   // fields go to Sim.create or the HUD.
@@ -98,11 +101,11 @@ const Battle = (() => {
       perks: o.perks,
       boss: o.boss,
     });
-    extra = [];
+    lesson = !!o.lesson;
     ally = null;
     R.clear();
     acc = 0;
-    paused = false;
+    paused = still = false;
     endShown = false;
     endTimer = 0;
     local = [];
@@ -137,6 +140,8 @@ const Battle = (() => {
       netInfo: '',
       netWarn: false,
       noHud: false,
+      lesson,
+      spots: [],
     });
     onEnd = o.onEnd || null;
     if (mode === 'net') {
@@ -161,6 +166,7 @@ const Battle = (() => {
         }
       };
     }
+    if (lesson) return;
     Sound.music('battle', { dark: ['eclipse', 'storm', 'boneyard', 'volcano', 'marsh', 'lava'].indexOf(o.theme) >= 0 });
     Sound.setIntense(0);
     Sound.ambience(o.theme || 'meadow');
@@ -342,6 +348,8 @@ const Battle = (() => {
         if (stallT > 12) finish(-2, 'Connection lost');
         if (Math.random() < dt / 2) conn.send({ t: 'ping', ts: performance.now() });
       } else {
+        if (local.length) still = false;
+        else if (still) acc = 0;
         while (acc >= DT && steps < 5) {
           const cs = local.splice(0);
           if (ai) {
@@ -365,7 +373,6 @@ const Battle = (() => {
               cs.push(c);
             }
           }
-          if (extra.length) for (const c of extra.splice(0)) cs.push(c);
           doStep(cs);
           acc -= DT;
           steps++;
@@ -430,7 +437,7 @@ const Battle = (() => {
   }
   // Plays the card in a hand slot at a spot, if it's affordable and allowed there. The simulation checks again when the
   // command runs.
-  function tryDeploy(slot, wx, wy) {
+  function tryDeploy(slot, wx, wy, how) {
     if (!S || S.over || paused) return false;
     const P = S.players[seat],
       id = P.hand[slot];
@@ -444,6 +451,12 @@ const Battle = (() => {
     }
     if (!Sim.canDeploy(S, me, id, wx, wy)) {
       toast(d.type === 'spell' ? 'Out of bounds' : "Can't deploy there");
+      return false;
+    }
+    // in a lesson it may not be what was asked for
+    const no = lesson && opts.guard(id, wx, wy, how);
+    if (no) {
+      Pell.note(no);
       return false;
     }
     const c = { p: seat, c: id, x: wx, y: wy, s: seq++ };
@@ -505,6 +518,7 @@ const Battle = (() => {
     for (let i = 0; i < 4; i++) {
       if (hit(R.L.cards[i], x, y - (ui.sel === i ? -10 : 0))) {
         const id = S.players[seat].hand[i];
+        if (!id) return;
         ui.drag = { slot: i, card: id, def: CARDS[id], x0: x, y0: y, sx: x, sy: y, moved: false, overArena: false, valid: false };
         Sound.play('click', 0.6);
         return;
@@ -513,9 +527,10 @@ const Battle = (() => {
     if (ui.sel !== null && inArena(x, y)) {
       const id = S.players[seat].hand[ui.sel],
         d = CARDS[id];
+      if (!d) return;
       const pw = R.pick(x, y);
       const [wx, wy] = snap(d, pw.x, pw.y);
-      tryDeploy(ui.sel, wx, wy);
+      tryDeploy(ui.sel, wx, wy, 'tap');
     }
   }
   // Finger moved.
@@ -529,7 +544,7 @@ const Battle = (() => {
     updateDrag(x, y);
     ui.drag = null;
     if (dg.overArena) {
-      if (!tryDeploy(dg.slot, dg.wx, dg.wy)) ui.sel = dg.slot;
+      if (!tryDeploy(dg.slot, dg.wx, dg.wy, 'drag')) ui.sel = lesson ? null : dg.slot; // still picked up, for another try
     } else if (!dg.moved) {
       ui.sel = ui.sel === dg.slot ? null : dg.slot;
     }
@@ -652,16 +667,9 @@ const Battle = (() => {
     pickPower(id) {
       if (S && !S.over) local.push({ p: seat, c: '!' + id, x: 0, y: 0, s: seq++ });
     },
-    // For the tutorial: stops or wakes the opponent, and plays a card for it.
-    setPassive(v) {
-      if (ai) ai.passive = !!v;
-    },
-    foePlay(c, x, y) {
-      if (!S || mode !== 'ai') return;
-      const P = S.players[1];
-      if (P.hand.indexOf(c) < 0) P.hand[0] = c;
-      P.e = Math.max(P.e, CARDS[c].cost * EU);
-      extra.push({ p: 1, c, x, y });
+    // For the training camp: time stops until we play a card.
+    hold(v) {
+      still = v;
     },
     setAi2(prof) {
       ai2 = prof ? new AIPlayer(0, prof) : null;

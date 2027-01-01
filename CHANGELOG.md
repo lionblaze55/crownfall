@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.13.0
+
+- **Training camp.** Eight short lessons with Pell the crow replace the old tutorial. You do everything yourself, and he
+  reacts to what you do: playing cards, mana, towers and crowns, attacking, defending, spells, picking the right card, and
+  chests and decks. If it goes wrong you get a hint and another try.
+- Each lesson pays 15 crowns the first time. Finish all eight for a Squire’s Crate.
+- **Tips in battle.** In the first three chapters Pell speaks up when he sees something, like a card in your hand that
+  beats what's coming. You can turn that off in Settings.
+- New players are asked if they want to learn the game first.
+- Pip the Squire now fights from the start of the first stage.
+
+Your progress stays. For multiplayer, both players need to update.
+
 ## 1.12.0
 
 - **Ten new cards**, which makes 50.

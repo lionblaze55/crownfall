@@ -21,6 +21,7 @@ const CHESTS = {
 };
 const CHEST_IDS = Object.keys(CHESTS);
 // What a new player finds waiting. These three never hold a card they already have.
+const LESSON_PAY = 15; // crowns for a lesson of the training camp, once each
 const WELCOME = ['crate', 'iron', 'royal'];
 
 // ---------- what a battle pays

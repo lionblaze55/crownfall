@@ -117,10 +117,20 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 #power .r{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #power button{pointer-events:auto;border:2px solid var(--gold);border-radius:10px;background:rgba(27,24,48,.94);color:var(--cream);font:inherit;padding:8px 5px;font-size:11px;line-height:1.25;cursor:pointer}
 #power button b{display:block;color:var(--gold);font-size:13px;margin-bottom:2px}
-#tut{position:fixed;left:50%;transform:translateX(-50%);z-index:25;display:none;width:min(92vw,370px);background:rgba(27,24,48,.94);border:2px solid var(--sun);border-radius:14px;padding:12px 14px;text-align:center;pointer-events:none;box-shadow:0 5px 0 rgba(0,0,0,.3)}
-#tut.on{display:block;animation:pop .25s}
-#tut .tx{font-size:15px;line-height:1.4;font-weight:600}
-#tut .row{margin-top:10px}#tut .btn{pointer-events:auto;min-width:0}
+#tut{position:fixed;left:50%;transform:translateX(-50%);z-index:25;display:none;gap:12px;align-items:flex-start;width:min(94vw,420px);background:rgba(27,24,48,.95);border:2px solid var(--sun);border-radius:14px;padding:11px 13px 11px 11px;pointer-events:none;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+#tut.on{display:flex;animation:pop .25s}
+#tut .pt{width:54px;height:54px;flex:none;border-radius:11px;overflow:hidden;background:var(--plum)}#tut .pt canvas{width:100%;height:100%;display:block}
+#tut .bd{flex:1;min-width:0}#tut .tx{font-size:15px;line-height:1.4;font-weight:600}#tut .tx b{color:var(--gold)}
+#tut .row{margin-top:9px;justify-content:flex-end}#tut .row:empty{display:none}#tut .btn{pointer-events:auto;min-width:0}
+#tut .note{display:none;margin-top:7px;font-size:14px;line-height:1.35;font-weight:700;color:#ffb3a0}#tut .note.on{display:block;animation:tutShake .35s}#tut .note b{color:var(--cream)}
+#tut .goal:empty{display:none}#tut .goal{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;font-weight:800;color:var(--peach);white-space:nowrap}
+#tut .goal i{flex:1;height:8px;border-radius:4px;background:rgba(255,244,227,.16);overflow:hidden}#tut .goal u{display:block;height:100%;width:0;background:var(--sun)}
+#tut.tip{width:min(90vw,360px);padding:8px 11px 8px 8px;gap:9px;align-items:center}#tut.tip .pt{width:40px;height:40px}#tut.tip .tx{font-size:13.5px;line-height:1.3}
+@keyframes tutShake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.stage.lesson .ar{text-transform:none;letter-spacing:0;font-size:13px;margin-top:3px}.stage.lesson .av canvas{object-fit:cover}
+.stage.lesson.done::after{content:'✓';color:var(--ink);background:var(--gold);width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none}
+#learnList .hint svg{width:16px;height:13px;vertical-align:-1px}
+#mLearn{color:var(--gold);text-decoration:underline;cursor:pointer}
 #tutRing{position:fixed;z-index:24;display:none;border:3px solid var(--sun);border-radius:12px;pointer-events:none;animation:tutPulse 1s ease-in-out infinite}
 #tutRing.on{display:block}
 #tutHand{position:fixed;left:-19px;top:-19px;z-index:24;display:none;width:38px;height:38px;border-radius:50%;background:rgba(255,244,227,.85);border:4px solid var(--sun);pointer-events:none}
@@ -369,6 +379,11 @@ input[type=range]{width:150px;accent-color:var(--sun)}
   <div class="scroll" id="stageList"></div>
 </section>
 
+<section id="scr-learn" class="screen">
+  <div class="hdr"><button class="btn icon ghost" id="bLearnBack"><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="13,2 5,10 13,18 15,16 9,10 15,4" fill="#fff4e3"/></svg></button><h2>Training Camp</h2><div style="width:46px"></div></div>
+  <div class="scroll" id="learnList"></div>
+</section>
+
 <section id="scr-deck" class="screen">
   <div class="hdr"><button class="btn icon ghost" data-back><svg viewBox="0 0 20 20" style="width:20px;height:20px"><polygon points="13,2 5,10 13,18 15,16 9,10 15,4" fill="#fff4e3"/></svg></button><h2>Battle Deck</h2><div style="width:46px"></div></div>
   <div class="scroll">
@@ -505,6 +520,7 @@ input[type=range]{width:150px;accent-color:var(--sun)}
     <div class="set">Music<div class="tog" id="tMus"></div></div>
     <div class="set">Volume<input type="range" id="rVol" min="0" max="100"></div>
     <div class="set">Story scenes<div class="tog" id="tStory"></div></div>
+    <div class="set">Tips in the first battles<div class="tog" id="tTips"></div></div>
     <div class="set">Screen shake<div class="tog" id="tShake"></div></div>
     <div class="set">High quality graphics<div class="tog" id="tHq"></div></div>
     <div class="set">Player name<button class="btn small blue" id="bName">Change</button></div>
